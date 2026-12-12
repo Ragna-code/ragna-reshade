@@ -572,7 +572,7 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บขีดสีขาวสไตล์ iPhone (แทนปุ่มคำว่ารีเชด)
+    -- แท็บขีดสีขาวสไตล์ iPhone (ขยายยาวขึ้นอีกนิด + กดเปิด/ปิดเมนูได้จริง)
     -- ==========================================
     local IphoneBarGui = Instance.new("ScreenGui")
     IphoneBarGui.Name = "Ragna_IphoneHomeBar"
@@ -581,24 +581,22 @@ local function OpenRagnaReShadeMain()
     IphoneBarGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     IphoneBarGui.Parent = GetGuiParent()
 
-    -- พื้นที่จับลาก/แตะใสๆ รอบขีดขาว
     local BarHitArea = Instance.new("TextButton")
     BarHitArea.Name = "IphoneBarHitArea"
     BarHitArea.AnchorPoint = Vector2.new(0.5, 1)
     BarHitArea.Position = UDim2.new(UserState.BarPosX or 0.5, UserState.BarOffsetX or 0, 1, UserState.BarOffsetY or -14)
-    BarHitArea.Size = UDim2.fromOffset(148, 26)
+    BarHitArea.Size = UDim2.fromOffset(176, 28)
     BarHitArea.BackgroundTransparency = 1
     BarHitArea.Text = ""
     BarHitArea.AutoButtonColor = false
     BarHitArea.Active = true
     BarHitArea.Parent = IphoneBarGui
 
-    -- ตัวขีดสีขาวแนวนอนแบบไอโฟน
     local WhiteBarLine = Instance.new("Frame")
     WhiteBarLine.Name = "WhiteBarLine"
     WhiteBarLine.AnchorPoint = Vector2.new(0.5, 0.5)
     WhiteBarLine.Position = UDim2.fromScale(0.5, 0.5)
-    WhiteBarLine.Size = UDim2.fromOffset(118, 6)
+    WhiteBarLine.Size = UDim2.fromOffset(146, 6)
     WhiteBarLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
     WhiteBarLine.BackgroundTransparency = 0.05
     WhiteBarLine.BorderSizePixel = 0
@@ -614,13 +612,49 @@ local function OpenRagnaReShadeMain()
     BarShadow.Transparency = 0.65
     BarShadow.Parent = WhiteBarLine
 
+    local HiddenWindTargets = {}
+
     local function SetWindUIVisibility(show)
+        pcall(function()
+            if Window and Window.Toggle then
+                -- ใช้ Toggle ของ WindUI เฉพาะตอนที่สถานะปัจจุบันไม่ตรงกับที่ต้องการ
+            end
+        end)
+
         local targetParent = GetGuiParent()
-        for _, gui in ipairs(targetParent:GetChildren()) do
-            if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
-                for _, frame in ipairs(gui:GetDescendants()) do
-                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 350 and frame.AbsoluteSize.Y > 250 then
-                        frame.Visible = show
+        if not show then
+            table.clear(HiddenWindTargets)
+            for _, gui in ipairs(targetParent:GetChildren()) do
+                if gui:IsA("ScreenGui") and gui ~= IphoneBarGui and gui ~= FpsGui and gui.Name ~= "Ragna_SimpleKeyUI" then
+                    if string.find(string.lower(gui.Name), "wind") or gui:FindFirstChild("Main", true) or gui:FindFirstChild("Window", true) then
+                        for _, obj in ipairs(gui:GetDescendants()) do
+                            if (obj:IsA("Frame") or obj:IsA("CanvasGroup")) and obj.Visible then
+                                if obj.AbsoluteSize.X >= 220 and obj.AbsoluteSize.Y >= 160 then
+                                    obj.Visible = false
+                                    table.insert(HiddenWindTargets, obj)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        else
+            for _, obj in ipairs(HiddenWindTargets) do
+                if obj and obj.Parent then
+                    obj.Visible = true
+                end
+            end
+            table.clear(HiddenWindTargets)
+            for _, gui in ipairs(targetParent:GetChildren()) do
+                if gui:IsA("ScreenGui") and gui ~= IphoneBarGui and gui ~= FpsGui and gui.Name ~= "Ragna_SimpleKeyUI" then
+                    if string.find(string.lower(gui.Name), "wind") or gui:FindFirstChild("Main", true) or gui:FindFirstChild("Window", true) then
+                        for _, obj in ipairs(gui:GetDescendants()) do
+                            if (obj:IsA("Frame") or obj:IsA("CanvasGroup")) and not obj.Visible then
+                                if obj.AbsoluteSize.X >= 220 and obj.AbsoluteSize.Y >= 160 then
+                                    obj.Visible = true
+                                end
+                            end
+                        end
                     end
                 end
             end
@@ -631,13 +665,12 @@ local function OpenRagnaReShadeMain()
         UserState.MenuOpen = open
         SetWindUIVisibility(open)
         TweenService:Create(WhiteBarLine, TweenInfo.new(0.16), {
-            Size = open and UDim2.fromOffset(118, 6) or UDim2.fromOffset(92, 5),
-            BackgroundTransparency = open and 0.05 or 0.22
+            Size = open and UDim2.fromOffset(146, 6) or UDim2.fromOffset(122, 5),
+            BackgroundTransparency = open and 0.05 or 0.20
         }):Play()
         PersistState()
     end
 
-    -- รองรับทั้งการลากขีดและแตะเปิด/ปิดเมนู
     local draggingBar = false
     local movedWhileDrag = false
     local dragStartPos = Vector2.zero
@@ -681,7 +714,6 @@ local function OpenRagnaReShadeMain()
         end
     end)
 
-    -- ซ่อน UI คำว่า "รีเชด" เวลาอัดคลิป/อัดหน้าจอ (และซ่อนปุ่มเดิมที่มีคำว่า "รีเชด" ตลอดเวลา)
     local function ApplyRecordingHideState(hideNow)
         local targetParent = GetGuiParent()
         BarHitArea.Visible = not hideNow
@@ -706,7 +738,6 @@ local function OpenRagnaReShadeMain()
         end
     end
 
-    -- เปลี่ยนโทนสีทั้ง UI + ปรับความใสพื้นหลัง
     local function ApplyEntireUiThemeAndTransparency(themeName, alpha)
         local themeSpec = UI_THEMES[themeName] or UI_THEMES["ใส (Transparent)"]
         local cleanAlpha = math.clamp(tonumber(alpha) or 0.35, 0.05, 0.9)
@@ -716,7 +747,7 @@ local function OpenRagnaReShadeMain()
 
         local targetParent = GetGuiParent()
         for _, gui in ipairs(targetParent:GetChildren()) do
-            if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
+            if gui:IsA("ScreenGui") and gui ~= IphoneBarGui and gui ~= FpsGui and gui.Name ~= "Ragna_SimpleKeyUI" then
                 for _, desc in ipairs(gui:GetDescendants()) do
                     if desc:IsA("Frame") then
                         if desc.AbsoluteSize.X > 350 and desc.AbsoluteSize.Y > 250 then
@@ -789,24 +820,15 @@ local function OpenRagnaReShadeMain()
     end
 
     local UnlockMouseEnabled = UserState.UnlockMouse
-    local function IsWindUIVisible()
-        local targetParent = GetGuiParent()
-        for _, gui in ipairs(targetParent:GetChildren()) do
-            if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
-                for _, frame in ipairs(gui:GetDescendants()) do
-                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 350 and frame.AbsoluteSize.Y > 250 and frame.Visible then
-                        return true
-                    end
-                end
-            end
+    local themeRefreshTimer = 0
+    RunService.RenderStepped:Connect(function(dt)
+        themeRefreshTimer += dt
+        if themeRefreshTimer >= 0.25 then
+            themeRefreshTimer = 0
+            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
+            ApplyRecordingHideState(UserState.HideWhenRecording)
         end
-        return false
-    end
-
-    RunService.RenderStepped:Connect(function()
-        ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
-        ApplyRecordingHideState(UserState.HideWhenRecording)
-        if UnlockMouseEnabled and (IsWindUIVisible() or (BarHitArea.Visible and not UserState.MenuOpen)) then
+        if UnlockMouseEnabled and (UserState.MenuOpen or (BarHitArea.Visible and not UserState.MenuOpen)) then
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
             UserInputService.MouseIconEnabled = true
         end
@@ -1204,7 +1226,6 @@ local function OpenRagnaReShadeMain()
         end
     })
 
-    -- คืนค่าที่เคยเปิด/ตั้งไว้เมื่อรันรอบก่อนหน้า
     task.defer(function()
         ApplyFPSCap(UserState.FpsCap)
         ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
