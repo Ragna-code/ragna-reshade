@@ -209,10 +209,6 @@ local function OpenRagnaReShadeMain()
         HideWhenRecording = false,
         UiTheme = "ใส (Transparent)",
         MenuTransparency = 0.35,
-        MenuOpen = true,
-        BarPosX = 0.5,
-        BarOffsetX = 0,
-        BarOffsetY = -14,
         ToggleKey = "F",
         UnlockMouse = true
     }
@@ -563,193 +559,36 @@ local function OpenRagnaReShadeMain()
             Title = "รีเชด",
             Icon = "sparkles",
             CornerRadius = UDim.new(1, 0),
-            StrokeThickness = 0,
-            Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255)),
+            StrokeThickness = 2,
+            Color = ColorSequence.new(
+                Color3.fromHex("#00E5FF"),
+                Color3.fromHex("#7C4DFF")
+            ),
             OnlyMobile = false,
-            Enabled = false,
-            Draggable = false
+            Enabled = true,
+            Draggable = true
         }
     })
 
-    -- ==========================================
-    -- แท็บขีดสีขาวสไตล์ iPhone (กดแล้วโชว์เมนูขึ้นมาแน่นอน)
-    -- ==========================================
-    local IphoneBarGui = Instance.new("ScreenGui")
-    IphoneBarGui.Name = "Ragna_IphoneHomeBar"
-    IphoneBarGui.ResetOnSpawn = false
-    IphoneBarGui.IgnoreGuiInset = true
-    IphoneBarGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    IphoneBarGui.Parent = GetGuiParent()
-
-    local BarHitArea = Instance.new("TextButton")
-    BarHitArea.Name = "IphoneBarHitArea"
-    BarHitArea.AnchorPoint = Vector2.new(0.5, 1)
-    BarHitArea.Position = UDim2.new(UserState.BarPosX or 0.5, UserState.BarOffsetX or 0, 1, UserState.BarOffsetY or -14)
-    BarHitArea.Size = UDim2.fromOffset(184, 30)
-    BarHitArea.BackgroundTransparency = 1
-    BarHitArea.Text = ""
-    BarHitArea.AutoButtonColor = false
-    BarHitArea.Active = true
-    BarHitArea.ZIndex = 999
-    BarHitArea.Parent = IphoneBarGui
-
-    local WhiteBarLine = Instance.new("Frame")
-    WhiteBarLine.Name = "WhiteBarLine"
-    WhiteBarLine.AnchorPoint = Vector2.new(0.5, 0.5)
-    WhiteBarLine.Position = UDim2.fromScale(0.5, 0.5)
-    WhiteBarLine.Size = UDim2.fromOffset(154, 6)
-    WhiteBarLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    WhiteBarLine.BackgroundTransparency = 0.05
-    WhiteBarLine.BorderSizePixel = 0
-    WhiteBarLine.ZIndex = 999
-    WhiteBarLine.Parent = BarHitArea
-
-    local BarCorner = Instance.new("UICorner")
-    BarCorner.CornerRadius = UDim.new(1, 0)
-    BarCorner.Parent = WhiteBarLine
-
-    local BarShadow = Instance.new("UIStroke")
-    BarShadow.Color = Color3.fromRGB(15, 23, 42)
-    BarShadow.Thickness = 0.9
-    BarShadow.Transparency = 0.6
-    BarShadow.Parent = WhiteBarLine
-
-    local function GetAllGuiRoots()
-        local roots = { GetGuiParent(), CoreGui }
-        local pg = LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")
-        if pg then table.insert(roots, pg) end
-        return roots
-    end
-
-    local function IsOurCustomGui(gui)
-        return gui == IphoneBarGui or gui == FpsGui or gui.Name == "Ragna_SimpleKeyUI"
-    end
-
-    local function IsWindWindowFrame(obj)
-        if not (obj:IsA("Frame") or obj:IsA("CanvasGroup")) then return false end
-        if obj.AbsoluteSize.X >= 260 and obj.AbsoluteSize.Y >= 180 then
-            return true
-        end
-        local nameLow = string.lower(obj.Name)
-        if nameLow == "main" or nameLow == "window" or string.find(nameLow, "window") then
-            return true
-        end
-        return false
-    end
-
-    local function ForceMenuVisibility(show)
-        local touchedAny = false
-        for _, root in ipairs(GetAllGuiRoots()) do
-            pcall(function()
-                for _, gui in ipairs(root:GetChildren()) do
-                    if gui:IsA("ScreenGui") and not IsOurCustomGui(gui) then
-                        if show then
-                            gui.Enabled = true
-                        end
-                        for _, desc in ipairs(gui:GetDescendants()) do
-                            if IsWindWindowFrame(desc) then
-                                desc.Visible = show
-                                touchedAny = true
-                            end
-                        end
-                    end
-                end
-            end)
-        end
-
-        if show and not touchedAny then
-            pcall(function()
-                if Window and Window.Open then Window:Open() end
-            end)
-            pcall(function()
-                if Window and Window.Toggle then Window:Toggle() end
-            end)
-        end
-    end
-
-    local function SetMenuOpenState(open)
-        UserState.MenuOpen = open
-        ForceMenuVisibility(open)
-        TweenService:Create(WhiteBarLine, TweenInfo.new(0.16), {
-            Size = open and UDim2.fromOffset(154, 6) or UDim2.fromOffset(128, 5),
-            BackgroundTransparency = open and 0.05 or 0.18
-        }):Play()
-        PersistState()
-        pcall(function()
-            WindUI:Notify({
-                Title = "RAGNA RESHADE",
-                Content = open and "เปิดเมนูแล้ว (กดขีดขาวอีกครั้งเพื่อซ่อน)" or "ซ่อนเมนูแล้ว (กดขีดขาวเพื่อเปิด)",
-                Duration = 1.5
-            })
-        end)
-    end
-
-    local draggingBar = false
-    local movedWhileDrag = false
-    local dragStartPos = Vector2.zero
-    local startFramePos = UDim2.new()
-
-    BarHitArea.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            draggingBar = true
-            movedWhileDrag = false
-            dragStartPos = input.Position
-            startFramePos = BarHitArea.Position
-        end
-    end)
-
-    UserInputService.InputChanged:Connect(function(input)
-        if draggingBar and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - dragStartPos
-            if delta.Magnitude > 6 then
-                movedWhileDrag = true
-            end
-            if movedWhileDrag then
-                local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-                local nx = math.clamp(startFramePos.X.Offset + delta.X, -vp.X * 0.42, vp.X * 0.42)
-                local ny = math.clamp(startFramePos.Y.Offset + delta.Y, -vp.Y + 24, -8)
-                BarHitArea.Position = UDim2.new(0.5, nx, 1, ny)
-            end
-        end
-    end)
-
-    UserInputService.InputEnded:Connect(function(input)
-        if draggingBar and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then
-            draggingBar = false
-            if movedWhileDrag then
-                UserState.BarPosX = 0.5
-                UserState.BarOffsetX = BarHitArea.Position.X.Offset
-                UserState.BarOffsetY = BarHitArea.Position.Y.Offset
-                PersistState()
-            else
-                SetMenuOpenState(not UserState.MenuOpen)
-            end
-        end
-    end)
-
     local function ApplyRecordingHideState(hideNow)
-        BarHitArea.Visible = not hideNow
-        for _, root in ipairs(GetAllGuiRoots()) do
-            pcall(function()
-                for _, gui in ipairs(root:GetChildren()) do
-                    if gui:IsA("ScreenGui") then
-                        if gui == FpsGui then
-                            FpsLabel.Visible = (not hideNow) and UserState.ShowFps
-                        elseif gui ~= IphoneBarGui and gui.Name ~= "Ragna_SimpleKeyUI" then
-                            for _, obj in ipairs(gui:GetDescendants()) do
-                                if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and string.find(tostring(obj.Text), "รีเชด") then
-                                    local topHolder = obj:FindFirstAncestorWhichIsA("Frame")
-                                    if topHolder and topHolder.AbsoluteSize.X <= 180 and topHolder.AbsoluteSize.Y <= 95 then
-                                        topHolder.Visible = false
-                                    else
-                                        obj.Visible = false
-                                    end
-                                end
+        local targetParent = GetGuiParent()
+        for _, gui in ipairs(targetParent:GetChildren()) do
+            if gui:IsA("ScreenGui") then
+                if gui == FpsGui then
+                    FpsLabel.Visible = (not hideNow) and UserState.ShowFps
+                elseif gui.Name ~= "Ragna_SimpleKeyUI" then
+                    for _, obj in ipairs(gui:GetDescendants()) do
+                        if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and string.find(tostring(obj.Text), "รีเชด") then
+                            local topHolder = obj:FindFirstAncestorWhichIsA("Frame")
+                            if topHolder and topHolder.AbsoluteSize.X <= 180 and topHolder.AbsoluteSize.Y <= 95 then
+                                topHolder.Visible = not hideNow
+                            else
+                                obj.Visible = not hideNow
                             end
                         end
                     end
                 end
-            end)
+            end
         end
     end
 
@@ -760,30 +599,27 @@ local function OpenRagnaReShadeMain()
             cleanAlpha = math.max(cleanAlpha, 0.55)
         end
 
-        for _, root in ipairs(GetAllGuiRoots()) do
-            pcall(function()
-                for _, gui in ipairs(root:GetChildren()) do
-                    if gui:IsA("ScreenGui") and not IsOurCustomGui(gui) then
-                        for _, desc in ipairs(gui:GetDescendants()) do
-                            if desc:IsA("Frame") then
-                                if desc.AbsoluteSize.X > 350 and desc.AbsoluteSize.Y > 250 then
-                                    desc.BackgroundColor3 = themeSpec.Bg
-                                    desc.BackgroundTransparency = cleanAlpha
-                                elseif desc.AbsoluteSize.X >= 100 and desc.AbsoluteSize.Y >= 24 and desc.AbsoluteSize.Y <= 120 then
-                                    desc.BackgroundColor3 = themeSpec.Bg:Lerp(themeSpec.Accent, 0.16)
-                                    desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.06, 0.1, 0.92)
-                                end
-                            elseif desc:IsA("UIStroke") then
-                                desc.Color = themeSpec.Stroke
-                            elseif desc:IsA("TextLabel") or desc:IsA("TextButton") then
-                                if themeName == "ขาว (White)" then
-                                    desc.TextColor3 = Color3.fromRGB(15, 23, 42)
-                                end
-                            end
+        local targetParent = GetGuiParent()
+        for _, gui in ipairs(targetParent:GetChildren()) do
+            if gui:IsA("ScreenGui") and gui ~= FpsGui and gui.Name ~= "Ragna_SimpleKeyUI" then
+                for _, desc in ipairs(gui:GetDescendants()) do
+                    if desc:IsA("Frame") then
+                        if desc.AbsoluteSize.X > 350 and desc.AbsoluteSize.Y > 250 then
+                            desc.BackgroundColor3 = themeSpec.Bg
+                            desc.BackgroundTransparency = cleanAlpha
+                        elseif desc.AbsoluteSize.X >= 100 and desc.AbsoluteSize.Y >= 24 and desc.AbsoluteSize.Y <= 120 then
+                            desc.BackgroundColor3 = themeSpec.Bg:Lerp(themeSpec.Accent, 0.16)
+                            desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.06, 0.1, 0.92)
+                        end
+                    elseif desc:IsA("UIStroke") then
+                        desc.Color = themeSpec.Stroke
+                    elseif desc:IsA("TextLabel") or desc:IsA("TextButton") then
+                        if themeName == "ขาว (White)" then
+                            desc.TextColor3 = Color3.fromRGB(15, 23, 42)
                         end
                     end
                 end
-            end)
+            end
         end
     end
 
@@ -820,13 +656,7 @@ local function OpenRagnaReShadeMain()
         UserState.HideWhenRecording = false
         UserState.UiTheme = "ใส (Transparent)"
         UserState.MenuTransparency = 0.35
-        UserState.MenuOpen = true
-        UserState.BarPosX = 0.5
-        UserState.BarOffsetX = 0
-        UserState.BarOffsetY = -14
-        BarHitArea.Position = UDim2.new(0.5, 0, 1, -14)
         FpsLabel.Visible = false
-        SetMenuOpenState(true)
         ApplyRecordingHideState(false)
         ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
 
@@ -838,15 +668,22 @@ local function OpenRagnaReShadeMain()
     end
 
     local UnlockMouseEnabled = UserState.UnlockMouse
-    local themeRefreshTimer = 0
-    RunService.RenderStepped:Connect(function(dt)
-        themeRefreshTimer += dt
-        if themeRefreshTimer >= 0.35 then
-            themeRefreshTimer = 0
-            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
-            ApplyRecordingHideState(UserState.HideWhenRecording)
+    local function IsWindUIVisible()
+        local targetParent = GetGuiParent()
+        for _, gui in ipairs(targetParent:GetChildren()) do
+            if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
+                for _, frame in ipairs(gui:GetDescendants()) do
+                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 350 and frame.AbsoluteSize.Y > 250 and frame.Visible then
+                        return true
+                    end
+                end
+            end
         end
-        if UnlockMouseEnabled and (UserState.MenuOpen or (BarHitArea.Visible and not UserState.MenuOpen)) then
+        return false
+    end
+
+    RunService.RenderStepped:Connect(function()
+        if UnlockMouseEnabled and IsWindUIVisible() then
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
             UserInputService.MouseIconEnabled = true
         end
@@ -881,7 +718,7 @@ local function OpenRagnaReShadeMain()
             UserState.PresetMode = idx
             ApplyPreset(idx)
             PersistState()
-            WindUI:Notify({ Title = "RAGNA", Content = "ใช้งาน: " .. opt, Duration = 2 })
+            WindUI:Notify({ Title = "รีเชด", Content = "ใช้งาน: " .. opt, Duration = 2 })
         end
     })
     PresetTab:Button({
@@ -918,7 +755,7 @@ local function OpenRagnaReShadeMain()
         Desc = "คืนค่าฟุ้ง หมอก บลูม และลำแสงกลับเป็นค่าเดิม",
         Callback = function()
             ResetMistAndBloom()
-            WindUI:Notify({ Title = "RAGNA", Content = "รีค่าความฟุ้งและหมอกแล้ว", Duration = 2 })
+            WindUI:Notify({ Title = "รีเชด", Content = "รีค่าความฟุ้งและหมอกแล้ว", Duration = 2 })
         end
     })
     PresetTab:Button({
@@ -926,7 +763,7 @@ local function OpenRagnaReShadeMain()
         Desc = "คืนค่าแสง สี หมอก พื้นน้ำ พื้นผิว และแผ่นน้ำจำลองทั้งหมด",
         Callback = function()
             ResetAllToDefault(false)
-            WindUI:Notify({ Title = "RAGNA", Content = "รีเซ็ตทั้งหมดกลับเป็นค่าเดิมแล้ว", Duration = 2 })
+            WindUI:Notify({ Title = "รีเชด", Content = "รีเซ็ตทั้งหมดกลับเป็นค่าเดิมแล้ว", Duration = 2 })
         end
     })
     PresetTab:Button({
@@ -934,7 +771,7 @@ local function OpenRagnaReShadeMain()
         Desc = "ลบค่าที่บันทึกไว้สำหรับรันรอบหน้าและคืนค่าเริ่มต้น",
         Callback = function()
             ResetAllToDefault(true)
-            WindUI:Notify({ Title = "RAGNA", Content = "ล้างค่าที่เคยตั้งไว้เรียบร้อยแล้ว", Duration = 2.5 })
+            WindUI:Notify({ Title = "รีเชด", Content = "ล้างค่าที่เคยตั้งไว้เรียบร้อยแล้ว", Duration = 2.5 })
         end
     })
 
@@ -973,24 +810,12 @@ local function OpenRagnaReShadeMain()
             PersistState()
         end
     })
-    ThemeTab:Toggle({
-        Title = "พับ/เปิดเมนูผ่านขีดขาวสไตล์ iPhone",
-        Desc = "สลับเปิดหรือพับหน้าต่างเมนูหลัก",
-        Value = UserState.MenuOpen,
-        Callback = function(state)
-            SetMenuOpenState(state)
-        end
-    })
     ThemeTab:Button({
-        Title = "คืนค่าตำแหน่งขีดขาว & โทนใส",
-        Desc = "รีเซ็ตตำแหน่งขีดขาวกลับกึ่งกลางด้านล่างและโทนสีใส",
+        Title = "คืนค่าโทนสี UI เป็นโทนใส",
+        Desc = "รีเซ็ตโทนสี UI และความใสกลับเป็นค่าเริ่มต้น",
         Callback = function()
             UserState.UiTheme = "ใส (Transparent)"
             UserState.MenuTransparency = 0.55
-            UserState.BarPosX = 0.5
-            UserState.BarOffsetX = 0
-            UserState.BarOffsetY = -14
-            BarHitArea.Position = UDim2.new(0.5, 0, 1, -14)
             ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
             PersistState()
         end
@@ -1094,7 +919,7 @@ local function OpenRagnaReShadeMain()
         Desc = "สร้างผิวน้ำสะท้อนเงาด้านหน้าตัวละครเพื่อถ่ายรูป/เช็กเงา",
         Callback = function()
             SpawnMirrorWaterInFront()
-            WindUI:Notify({ Title = "RAGNA", Content = "วางแผ่นน้ำสะท้อนเงาด้านหน้าแล้ว", Duration = 2 })
+            WindUI:Notify({ Title = "รีเชด", Content = "วางแผ่นน้ำสะท้อนเงาด้านหน้าแล้ว", Duration = 2 })
         end
     })
     WaterTab:Button({
@@ -1102,7 +927,7 @@ local function OpenRagnaReShadeMain()
         Desc = "ลบแผ่นน้ำจำลองที่วางไว้ออก",
         Callback = function()
             RemoveMirrorWater()
-            WindUI:Notify({ Title = "RAGNA", Content = "ลบแผ่นน้ำจำลองแล้ว", Duration = 2 })
+            WindUI:Notify({ Title = "รีเชด", Content = "ลบแผ่นน้ำจำลองแล้ว", Duration = 2 })
         end
     })
     WaterTab:Toggle({
@@ -1182,8 +1007,8 @@ local function OpenRagnaReShadeMain()
     -- ==========================================
     local FpsTab = Window:Tab({ Title = "FPS & ตั้งค่า", Icon = "gauge" })
     FpsTab:Toggle({
-        Title = "ซ่อนขีดขาว & UI เวลาอัดคลิป/อัดหน้าจอ",
-        Desc = "เปิดไว้เวลาอัดคลิปเพื่อซ่อนขีดขาวและตัวนับบนหน้าจอ",
+        Title = "ซ่อน UI คำว่า \"รีเชด\" เวลาอัดคลิป/อัดหน้าจอ",
+        Desc = "เปิดไว้เวลาอัดคลิปเพื่อซ่อนปุ่มคำว่ารีเชดบนหน้าจอ",
         Value = UserState.HideWhenRecording,
         Callback = function(state)
             UserState.HideWhenRecording = state
@@ -1278,7 +1103,6 @@ local function OpenRagnaReShadeMain()
             DepthOfField.NearIntensity = 0
         end
         FpsLabel.Visible = (not UserState.HideWhenRecording) and UserState.ShowFps
-        ForceMenuVisibility(UserState.MenuOpen)
         ApplyRecordingHideState(UserState.HideWhenRecording)
     end)
 end
