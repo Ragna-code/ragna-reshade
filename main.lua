@@ -49,57 +49,6 @@ local function ClearUserSettings()
 end
 
 -- ==========================================
--- รายการโทนสี UI เฉพาะตัวเมนู
--- ==========================================
-local UI_THEMES = {
-    ["ใส (Transparent)"] = {
-        Bg = Color3.fromRGB(16, 20, 30),
-        Accent = Color3.fromRGB(0, 229, 255),
-        Stroke = Color3.fromRGB(180, 235, 255)
-    },
-    ["ฟ้า (Blue)"] = {
-        Bg = Color3.fromRGB(12, 28, 56),
-        Accent = Color3.fromRGB(30, 144, 255),
-        Stroke = Color3.fromRGB(90, 185, 255)
-    },
-    ["แดง (Red)"] = {
-        Bg = Color3.fromRGB(54, 14, 22),
-        Accent = Color3.fromRGB(255, 59, 88),
-        Stroke = Color3.fromRGB(255, 115, 135)
-    },
-    ["เหลือง (Yellow)"] = {
-        Bg = Color3.fromRGB(56, 46, 12),
-        Accent = Color3.fromRGB(255, 208, 25),
-        Stroke = Color3.fromRGB(255, 226, 105)
-    },
-    ["เขียว (Green)"] = {
-        Bg = Color3.fromRGB(12, 48, 30),
-        Accent = Color3.fromRGB(22, 219, 125),
-        Stroke = Color3.fromRGB(105, 245, 175)
-    },
-    ["ม่วง (Purple)"] = {
-        Bg = Color3.fromRGB(36, 16, 62),
-        Accent = Color3.fromRGB(168, 85, 247),
-        Stroke = Color3.fromRGB(205, 155, 255)
-    },
-    ["ชมพู (Pink)"] = {
-        Bg = Color3.fromRGB(58, 16, 42),
-        Accent = Color3.fromRGB(255, 77, 166),
-        Stroke = Color3.fromRGB(255, 145, 200)
-    },
-    ["ขาว (White)"] = {
-        Bg = Color3.fromRGB(238, 242, 248),
-        Accent = Color3.fromRGB(30, 41, 59),
-        Stroke = Color3.fromRGB(255, 255, 255)
-    },
-    ["ดำ (Black)"] = {
-        Bg = Color3.fromRGB(10, 10, 14),
-        Accent = Color3.fromRGB(148, 163, 184),
-        Stroke = Color3.fromRGB(60, 65, 78)
-    }
-}
-
--- ==========================================
 -- เมนูหลัก RAGNA RESHADE (เวอร์ชัน Saimai Town)
 -- ==========================================
 local function OpenRagnaReShadeMain()
@@ -155,8 +104,6 @@ local function OpenRagnaReShadeMain()
         FpsCap = 240,
         ShowFps = false,
         HideWhenRecording = false,
-        UiTheme = "ใส (Transparent)",
-        MenuTransparency = 0.35,
         ToggleKey = "F",
         UnlockMouse = true
     }
@@ -518,70 +465,53 @@ local function OpenRagnaReShadeMain()
         }
     })
 
-    local function ApplyRecordingHideState(hideNow)
-        local targetParent = GetGuiParent()
-        for _, gui in ipairs(targetParent:GetChildren()) do
-            if gui:IsA("ScreenGui") then
-                if gui == FpsGui then
-                    FpsLabel.Visible = (not hideNow) and UserState.ShowFps
-                else
-                    for _, obj in ipairs(gui:GetDescendants()) do
-                        if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and string.find(tostring(obj.Text), "รีเชด") then
-                            local topHolder = obj:FindFirstAncestorWhichIsA("Frame")
-                            if topHolder and topHolder.AbsoluteSize.X <= 180 and topHolder.AbsoluteSize.Y <= 95 then
-                                topHolder.Visible = not hideNow
-                            else
-                                obj.Visible = not hideNow
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    local function IsSafeMenuControlFrame(frame)
-        if not frame:IsA("Frame") then return false end
-        local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-        -- ข้ามเฟรมขนาดใหญ่หรือเต็มจอโดยเด็ดขาด เพื่อไม่ให้เปลี่ยนสีทั้งหน้าจอ
-        if frame.Size.X.Scale > 0.45 or frame.Size.Y.Scale > 0.45 then
-            return false
-        end
-        if frame.AbsoluteSize.X > (vp.X * 0.45) or frame.AbsoluteSize.Y > (vp.Y * 0.45) then
-            return false
-        end
-        if frame.AbsoluteSize.X >= 90 and frame.AbsoluteSize.X <= 360 and frame.AbsoluteSize.Y >= 22 and frame.AbsoluteSize.Y <= 115 then
-            return true
-        end
-        return false
-    end
-
-    local function ApplyEntireUiThemeAndTransparency(themeName, alpha)
-        local themeSpec = UI_THEMES[themeName] or UI_THEMES["ใส (Transparent)"]
-        local cleanAlpha = math.clamp(tonumber(alpha) or 0.35, 0.08, 0.85)
-        if themeName == "ใส (Transparent)" then
-            cleanAlpha = math.max(cleanAlpha, 0.55)
-        end
-
+    -- ซ่อนเฉพาะปุ่มลอย "รีเชด" แบบเนียนๆ (ใช้ความโปร่งใส + ปิดการแสดงผลเฉพาะปุ่มเล็ก ไม่ปิดช่องทางเปิดเมนูหลัก)
+    local function FindFloatingResetButtonContainer()
         local targetParent = GetGuiParent()
         for _, gui in ipairs(targetParent:GetChildren()) do
             if gui:IsA("ScreenGui") and gui ~= FpsGui then
-                for _, desc in ipairs(gui:GetDescendants()) do
-                    if IsSafeMenuControlFrame(desc) then
-                        desc.BackgroundColor3 = themeSpec.Bg:Lerp(themeSpec.Accent, 0.14)
-                        desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.05, 0.12, 0.9)
-                    elseif desc:IsA("UIStroke") then
-                        local pf = desc.Parent
-                        if pf and pf:IsA("Frame") and IsSafeMenuControlFrame(pf) then
-                            desc.Color = themeSpec.Stroke
+                for _, obj in ipairs(gui:GetDescendants()) do
+                    if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and tostring(obj.Text) == "รีเชด" then
+                        local holder = obj:FindFirstAncestorWhichIsA("Frame")
+                        if holder and holder.AbsoluteSize.X <= 190 and holder.AbsoluteSize.Y <= 95 then
+                            return holder
                         end
-                    elseif desc:IsA("TextLabel") or desc:IsA("TextButton") then
-                        if themeName == "ขาว (White)" and desc.Parent and desc.Parent:IsA("Frame") and IsSafeMenuControlFrame(desc.Parent) then
-                            desc.TextColor3 = Color3.fromRGB(15, 23, 42)
-                        end
+                        return obj
                     end
                 end
             end
+        end
+        return nil
+    end
+
+    local function SetFloatingButtonSmoothHidden(target, hidden)
+        if not target then return end
+        pcall(function()
+            if target:IsA("GuiObject") then
+                if target:IsA("TextLabel") or target:IsA("TextButton") then
+                    target.TextTransparency = hidden and 1 or 0
+                end
+                if target:IsA("Frame") or target:IsA("TextButton") then
+                    target.BackgroundTransparency = hidden and 1 or target.BackgroundTransparency
+                end
+                for _, child in ipairs(target:GetDescendants()) do
+                    if child:IsA("TextLabel") or child:IsA("TextButton") then
+                        child.TextTransparency = hidden and 1 or 0
+                    elseif child:IsA("ImageLabel") or child:IsA("ImageButton") then
+                        child.ImageTransparency = hidden and 1 or 0
+                    elseif child:IsA("UIStroke") then
+                        child.Transparency = hidden and 1 or 0
+                    end
+                end
+            end
+        end)
+    end
+
+    local function ApplyRecordingHideState(hideNow)
+        FpsLabel.Visible = (not hideNow) and UserState.ShowFps
+        local btnTarget = FindFloatingResetButtonContainer()
+        if btnTarget then
+            SetFloatingButtonSmoothHidden(btnTarget, hideNow)
         end
     end
 
@@ -616,11 +546,8 @@ local function OpenRagnaReShadeMain()
         UserState.RealWater = false
         UserState.ShowFps = false
         UserState.HideWhenRecording = false
-        UserState.UiTheme = "ใส (Transparent)"
-        UserState.MenuTransparency = 0.35
         FpsLabel.Visible = false
         ApplyRecordingHideState(false)
-        ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
 
         if clearSaved then
             ClearUserSettings()
@@ -644,7 +571,15 @@ local function OpenRagnaReShadeMain()
         return false
     end
 
-    RunService.RenderStepped:Connect(function()
+    local recSyncTimer = 0
+    RunService.RenderStepped:Connect(function(dt)
+        if UserState.HideWhenRecording then
+            recSyncTimer += dt
+            if recSyncTimer >= 0.4 then
+                recSyncTimer = 0
+                ApplyRecordingHideState(true)
+            end
+        end
         if UnlockMouseEnabled and IsWindUIVisible() then
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
             UserInputService.MouseIconEnabled = true
@@ -738,53 +673,7 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 2 (หมวดหมู่แยก): โทนสี UI & ความใส
-    -- ==========================================
-    local ThemeTab = Window:Tab({ Title = "โทนสี UI", Icon = "palette" })
-    ThemeTab:Dropdown({
-        Title = "เลือกโทนสีเฉพาะตัวเมนู",
-        Desc = "เปลี่ยนสีเฉพาะตัวเมนู (ใส, ฟ้า, แดง, เหลือง, เขียว, ม่วง, ชมพู, ขาว, ดำ)",
-        Values = {
-            "ใส (Transparent)",
-            "ฟ้า (Blue)",
-            "แดง (Red)",
-            "เหลือง (Yellow)",
-            "เขียว (Green)",
-            "ม่วง (Purple)",
-            "ชมพู (Pink)",
-            "ขาว (White)",
-            "ดำ (Black)"
-        },
-        Value = UserState.UiTheme,
-        Callback = function(opt)
-            UserState.UiTheme = opt
-            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
-            PersistState()
-        end
-    })
-    ThemeTab:Slider({
-        Title = "ปรับความใสเฉพาะตัวเมนู",
-        Step = 0.05,
-        Value = { Min = 0.05, Max = 0.85, Default = UserState.MenuTransparency },
-        Callback = function(val)
-            UserState.MenuTransparency = val
-            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
-            PersistState()
-        end
-    })
-    ThemeTab:Button({
-        Title = "คืนค่าโทนสีเฉพาะเมนูเป็นโทนใส",
-        Desc = "รีเซ็ตโทนสีและความใสของตัวเมนูกลับเป็นค่าเริ่มต้น",
-        Callback = function()
-            UserState.UiTheme = "ใส (Transparent)"
-            UserState.MenuTransparency = 0.55
-            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
-            PersistState()
-        end
-    })
-
-    -- ==========================================
-    -- แท็บ 3: ปรับฟุ้งๆ แยกเฉพาะ
+    -- แท็บ 2: ปรับฟุ้งๆ แยกเฉพาะ
     -- ==========================================
     local MistTab = Window:Tab({ Title = "ปรับฟุ้งๆ แยก", Icon = "cloud" })
     MistTab:Toggle({
@@ -832,7 +721,7 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 4: พื้นน้ำ & เงา (Saimai Town)
+    -- แท็บ 3: พื้นน้ำ & เงา (Saimai Town)
     -- ==========================================
     local WaterTab = Window:Tab({ Title = "พื้นน้ำ & เงา", Icon = "droplets" })
     WaterTab:Toggle({
@@ -904,7 +793,7 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 5: ปรับสี แสง และเอฟเฟกต์เพิ่ม
+    -- แท็บ 4: ปรับสี แสง และเอฟเฟกต์เพิ่ม
     -- ==========================================
     local TuneTab = Window:Tab({ Title = "สี & แสงเพิ่ม", Icon = "sliders" })
     TuneTab:Slider({
@@ -965,12 +854,12 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 6: FPS, อัดคลิป & ตั้งค่า
+    -- แท็บ 5: FPS, อัดคลิป & ตั้งค่า
     -- ==========================================
     local FpsTab = Window:Tab({ Title = "FPS & ตั้งค่า", Icon = "gauge" })
     FpsTab:Toggle({
         Title = "ซ่อน UI คำว่า \"รีเชด\" เวลาอัดคลิป/อัดหน้าจอ",
-        Desc = "เปิดไว้เวลาอัดคลิปเพื่อซ่อนปุ่มคำว่ารีเชดบนหน้าจอ",
+        Desc = "ซ่อนปุ่มคำว่ารีเชดและตัวนับ FPS เนียนๆ แต่ยังกดเปิดเมนูได้เหมือนเดิม",
         Value = UserState.HideWhenRecording,
         Callback = function(state)
             UserState.HideWhenRecording = state
@@ -1033,7 +922,6 @@ local function OpenRagnaReShadeMain()
 
     task.defer(function()
         ApplyFPSCap(UserState.FpsCap)
-        ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
         if UserState.PresetMode and UserState.PresetMode ~= 1 then
             ApplyPreset(UserState.PresetMode)
         end
