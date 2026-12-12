@@ -1,6 +1,5 @@
 local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
 local HttpService = game:GetService("HttpService")
-local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local Terrain = workspace:FindFirstChildOfClass("Terrain")
 local UserInputService = game:GetService("UserInputService")
@@ -47,57 +46,6 @@ local function ClearUserSettings()
     if delfile and isfile and isfile(SAVE_FILE) then
         pcall(delfile, SAVE_FILE)
     end
-end
-
--- ==========================================
--- ระบบคีย์ (พิมพ์ตัวเล็กหรือตัวใหญ่ก็ได้หมด + ไม่ใบ้คีย์)
--- ==========================================
-local KeyConfig = {
-    KeyURL = "",
-    FallbackKeys = {
-        "rambo",
-        "jonhft",
-        "ragna",
-        "dev"
-    }
-}
-
-local function GetValidKeyList()
-    local list = {}
-    for _, k in ipairs(KeyConfig.FallbackKeys) do
-        table.insert(list, string.lower(tostring(k)))
-    end
-
-    if KeyConfig.KeyURL ~= "" then
-        local ok, body = pcall(function()
-            return game:HttpGet(KeyConfig.KeyURL)
-        end)
-        if ok and type(body) == "string" then
-            for line in string.gmatch(body, "[^\r\n]+") do
-                local cleaned = string.lower(line:gsub("^%s+", ""):gsub("%s+$", ""))
-                if cleaned ~= "" and not string.match(cleaned, "^#") then
-                    table.insert(list, cleaned)
-                end
-            end
-        end
-    end
-
-    return list
-end
-
-local function CheckKeyAnyCase(userInput)
-    local cleanInput = string.lower(tostring(userInput or "")):gsub("^%s+", ""):gsub("%s+$", "")
-    if cleanInput == "" then
-        return false, "กรุณากรอกรหัสคีย์ก่อนครับ"
-    end
-
-    for _, validKey in ipairs(GetValidKeyList()) do
-        if cleanInput == validKey then
-            return true, "ยืนยันคีย์สำเร็จ กำลังเปิดเมนู..."
-        end
-    end
-
-    return false, "รหัสคีย์ไม่ถูกต้อง"
 end
 
 -- ==========================================
@@ -576,7 +524,7 @@ local function OpenRagnaReShadeMain()
             if gui:IsA("ScreenGui") then
                 if gui == FpsGui then
                     FpsLabel.Visible = (not hideNow) and UserState.ShowFps
-                elseif gui.Name ~= "Ragna_SimpleKeyUI" then
+                else
                     for _, obj in ipairs(gui:GetDescendants()) do
                         if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and string.find(tostring(obj.Text), "รีเชด") then
                             local topHolder = obj:FindFirstAncestorWhichIsA("Frame")
@@ -592,20 +540,17 @@ local function OpenRagnaReShadeMain()
         end
     end
 
-    local function IsFullScreenBackdrop(frame)
+    local function IsSafeMenuControlFrame(frame)
+        if not frame:IsA("Frame") then return false end
         local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
-        if frame.Size.X.Scale >= 0.95 and frame.Size.Y.Scale >= 0.95 then
-            return true
+        -- ข้ามเฟรมขนาดใหญ่หรือเต็มจอโดยเด็ดขาด เพื่อไม่ให้เปลี่ยนสีทั้งหน้าจอ
+        if frame.Size.X.Scale > 0.45 or frame.Size.Y.Scale > 0.45 then
+            return false
         end
-        if frame.AbsoluteSize.X >= vp.X * 0.92 and frame.AbsoluteSize.Y >= vp.Y * 0.92 then
-            return true
+        if frame.AbsoluteSize.X > (vp.X * 0.45) or frame.AbsoluteSize.Y > (vp.Y * 0.45) then
+            return false
         end
-        return false
-    end
-
-    local function IsMenuWindowCard(frame)
-        if IsFullScreenBackdrop(frame) then return false end
-        if frame.AbsoluteSize.X >= 360 and frame.AbsoluteSize.X <= 820 and frame.AbsoluteSize.Y >= 240 and frame.AbsoluteSize.Y <= 680 then
+        if frame.AbsoluteSize.X >= 90 and frame.AbsoluteSize.X <= 360 and frame.AbsoluteSize.Y >= 22 and frame.AbsoluteSize.Y <= 115 then
             return true
         end
         return false
@@ -613,32 +558,25 @@ local function OpenRagnaReShadeMain()
 
     local function ApplyEntireUiThemeAndTransparency(themeName, alpha)
         local themeSpec = UI_THEMES[themeName] or UI_THEMES["ใส (Transparent)"]
-        local cleanAlpha = math.clamp(tonumber(alpha) or 0.35, 0.05, 0.85)
+        local cleanAlpha = math.clamp(tonumber(alpha) or 0.35, 0.08, 0.85)
         if themeName == "ใส (Transparent)" then
-            cleanAlpha = math.max(cleanAlpha, 0.52)
+            cleanAlpha = math.max(cleanAlpha, 0.55)
         end
 
         local targetParent = GetGuiParent()
         for _, gui in ipairs(targetParent:GetChildren()) do
-            if gui:IsA("ScreenGui") and gui ~= FpsGui and gui.Name ~= "Ragna_SimpleKeyUI" then
+            if gui:IsA("ScreenGui") and gui ~= FpsGui then
                 for _, desc in ipairs(gui:GetDescendants()) do
-                    if desc:IsA("Frame") then
-                        if IsFullScreenBackdrop(desc) then
-                            -- ไม่ไปปรับสีหรือความทึบของฉากเต็มจอ เพื่อไม่ให้ทั้งจอมืดมัว
-                        elseif IsMenuWindowCard(desc) then
-                            desc.BackgroundColor3 = themeSpec.Bg
-                            desc.BackgroundTransparency = cleanAlpha
-                        elseif desc.AbsoluteSize.X >= 100 and desc.AbsoluteSize.X <= 360 and desc.AbsoluteSize.Y >= 24 and desc.AbsoluteSize.Y <= 110 then
-                            desc.BackgroundColor3 = themeSpec.Bg:Lerp(themeSpec.Accent, 0.16)
-                            desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.06, 0.12, 0.9)
-                        end
+                    if IsSafeMenuControlFrame(desc) then
+                        desc.BackgroundColor3 = themeSpec.Bg:Lerp(themeSpec.Accent, 0.14)
+                        desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.05, 0.12, 0.9)
                     elseif desc:IsA("UIStroke") then
-                        local parentFrame = desc.Parent
-                        if parentFrame and parentFrame:IsA("Frame") and not IsFullScreenBackdrop(parentFrame) then
+                        local pf = desc.Parent
+                        if pf and pf:IsA("Frame") and IsSafeMenuControlFrame(pf) then
                             desc.Color = themeSpec.Stroke
                         end
                     elseif desc:IsA("TextLabel") or desc:IsA("TextButton") then
-                        if themeName == "ขาว (White)" then
+                        if themeName == "ขาว (White)" and desc.Parent and desc.Parent:IsA("Frame") and IsSafeMenuControlFrame(desc.Parent) then
                             desc.TextColor3 = Color3.fromRGB(15, 23, 42)
                         end
                     end
@@ -697,7 +635,7 @@ local function OpenRagnaReShadeMain()
         for _, gui in ipairs(targetParent:GetChildren()) do
             if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
                 for _, frame in ipairs(gui:GetDescendants()) do
-                    if frame:IsA("Frame") and IsMenuWindowCard(frame) and frame.Visible then
+                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 320 and frame.AbsoluteSize.Y > 220 and frame.Visible then
                         return true
                     end
                 end
@@ -805,7 +743,7 @@ local function OpenRagnaReShadeMain()
     local ThemeTab = Window:Tab({ Title = "โทนสี UI", Icon = "palette" })
     ThemeTab:Dropdown({
         Title = "เลือกโทนสีเฉพาะตัวเมนู",
-        Desc = "เปลี่ยนสีเฉพาะตัวหน้าต่างเมนู (ใส, ฟ้า, แดง, เหลือง, เขียว, ม่วง, ชมพู, ขาว, ดำ)",
+        Desc = "เปลี่ยนสีเฉพาะตัวเมนู (ใส, ฟ้า, แดง, เหลือง, เขียว, ม่วง, ชมพู, ขาว, ดำ)",
         Values = {
             "ใส (Transparent)",
             "ฟ้า (Blue)",
@@ -1131,134 +1069,4 @@ local function OpenRagnaReShadeMain()
     end)
 end
 
--- ==========================================
--- หน้าต่างใส่คีย์ (ไม่บอกชื่อคีย์ + รองรับพิมพ์เล็ก/ใหญ่)
--- ==========================================
-local function CreateSimpleKeyUI()
-    local old = GetGuiParent():FindFirstChild("Ragna_SimpleKeyUI")
-    if old then old:Destroy() end
-
-    local ScreenGui = Instance.new("ScreenGui")
-    ScreenGui.Name = "Ragna_SimpleKeyUI"
-    ScreenGui.ResetOnSpawn = false
-    ScreenGui.IgnoreGuiInset = true
-    ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    ScreenGui.Parent = GetGuiParent()
-
-    local Backdrop = Instance.new("Frame")
-    Backdrop.Size = UDim2.fromScale(1, 1)
-    Backdrop.BackgroundColor3 = Color3.fromRGB(4, 6, 12)
-    Backdrop.BackgroundTransparency = 0.45
-    Backdrop.BorderSizePixel = 0
-    Backdrop.Parent = ScreenGui
-
-    local Card = Instance.new("Frame")
-    Card.AnchorPoint = Vector2.new(0.5, 0.5)
-    Card.Position = UDim2.fromScale(0.5, 0.5)
-    Card.Size = UDim2.fromOffset(380, 210)
-    Card.BackgroundColor3 = Color3.fromRGB(12, 16, 28)
-    Card.BorderSizePixel = 0
-    Card.Parent = ScreenGui
-
-    local Corner = Instance.new("UICorner")
-    Corner.CornerRadius = UDim.new(0, 16)
-    Corner.Parent = Card
-
-    local Stroke = Instance.new("UIStroke")
-    Stroke.Color = Color3.fromRGB(0, 240, 255)
-    Stroke.Thickness = 1.6
-    Stroke.Parent = Card
-
-    local Title = Instance.new("TextLabel")
-    Title.Position = UDim2.fromOffset(18, 16)
-    Title.Size = UDim2.new(1, -36, 0, 24)
-    Title.BackgroundTransparency = 1
-    Title.Text = "RAGNA RESHADE • KEY SYSTEM"
-    Title.TextColor3 = Color3.fromRGB(0, 240, 255)
-    Title.TextXAlignment = Enum.TextXAlignment.Left
-    Title.Font = Enum.Font.GothamBlack
-    Title.TextSize = 15
-    Title.Parent = Card
-
-    local Sub = Instance.new("TextLabel")
-    Sub.Position = UDim2.fromOffset(18, 40)
-    Sub.Size = UDim2.new(1, -36, 0, 20)
-    Sub.BackgroundTransparency = 1
-    Sub.Text = "กรอกรหัสคีย์เพื่อเข้าใช้งานเมนู"
-    Sub.TextColor3 = Color3.fromRGB(150, 165, 195)
-    Sub.TextXAlignment = Enum.TextXAlignment.Left
-    Sub.Font = Enum.Font.Gotham
-    Sub.TextSize = 12
-    Sub.Parent = Card
-
-    local Box = Instance.new("TextBox")
-    Box.Position = UDim2.fromOffset(18, 70)
-    Box.Size = UDim2.new(1, -36, 0, 42)
-    Box.BackgroundColor3 = Color3.fromRGB(20, 27, 45)
-    Box.Text = ""
-    Box.PlaceholderText = "ใส่รหัสคีย์ที่นี่"
-    Box.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Box.PlaceholderColor3 = Color3.fromRGB(115, 130, 160)
-    Box.ClearTextOnFocus = false
-    Box.Font = Enum.Font.Code
-    Box.TextSize = 14
-    Box.Parent = Card
-
-    local BoxCorner = Instance.new("UICorner")
-    BoxCorner.CornerRadius = UDim.new(0, 10)
-    BoxCorner.Parent = Box
-
-    local Msg = Instance.new("TextLabel")
-    Msg.Position = UDim2.fromOffset(18, 118)
-    Msg.Size = UDim2.new(1, -36, 0, 20)
-    Msg.BackgroundTransparency = 1
-    Msg.Text = ""
-    Msg.TextColor3 = Color3.fromRGB(130, 215, 255)
-    Msg.TextXAlignment = Enum.TextXAlignment.Left
-    Msg.Font = Enum.Font.GothamMedium
-    Msg.TextSize = 12
-    Msg.Parent = Card
-
-    local Btn = Instance.new("TextButton")
-    Btn.Position = UDim2.fromOffset(18, 148)
-    Btn.Size = UDim2.new(1, -36, 0, 42)
-    Btn.BackgroundColor3 = Color3.fromRGB(0, 215, 240)
-    Btn.Text = "ยืนยันคีย์"
-    Btn.TextColor3 = Color3.fromRGB(6, 10, 18)
-    Btn.Font = Enum.Font.GothamBold
-    Btn.TextSize = 14
-    Btn.Parent = Card
-
-    local BtnCorner = Instance.new("UICorner")
-    BtnCorner.CornerRadius = UDim.new(0, 10)
-    BtnCorner.Parent = Btn
-
-    local conn = RunService.RenderStepped:Connect(function()
-        if not ScreenGui.Parent then return end
-        UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-        UserInputService.MouseIconEnabled = true
-    end)
-
-    Btn.MouseButton1Click:Connect(function()
-        Btn.Text = "กำลังเช็ก..."
-        local ok, info = CheckKeyAnyCase(Box.Text)
-        if ok then
-            Msg.TextColor3 = Color3.fromRGB(0, 255, 163)
-            Msg.Text = info
-            task.wait(0.2)
-            if conn then conn:Disconnect() end
-            ScreenGui:Destroy()
-            OpenRagnaReShadeMain()
-        else
-            Btn.Text = "ยืนยันคีย์"
-            Msg.TextColor3 = Color3.fromRGB(255, 90, 130)
-            Msg.Text = info
-            local p = Card.Position
-            TweenService:Create(Card, TweenInfo.new(0.06, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 2, true), {
-                Position = p + UDim2.fromOffset(8, 0)
-            }):Play()
-        end
-    end)
-end
-
-CreateSimpleKeyUI()
+OpenRagnaReShadeMain()
