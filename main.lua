@@ -101,6 +101,57 @@ local function CheckKeyAnyCase(userInput)
 end
 
 -- ==========================================
+-- รายการโทนสี UI ทั้งเมนู
+-- ==========================================
+local UI_THEMES = {
+    ["ใส (Transparent)"] = {
+        Bg = Color3.fromRGB(16, 20, 30),
+        Accent = Color3.fromRGB(0, 229, 255),
+        Stroke = Color3.fromRGB(180, 235, 255)
+    },
+    ["ฟ้า (Blue)"] = {
+        Bg = Color3.fromRGB(12, 28, 56),
+        Accent = Color3.fromRGB(30, 144, 255),
+        Stroke = Color3.fromRGB(90, 185, 255)
+    },
+    ["แดง (Red)"] = {
+        Bg = Color3.fromRGB(54, 14, 22),
+        Accent = Color3.fromRGB(255, 59, 88),
+        Stroke = Color3.fromRGB(255, 115, 135)
+    },
+    ["เหลือง (Yellow)"] = {
+        Bg = Color3.fromRGB(56, 46, 12),
+        Accent = Color3.fromRGB(255, 208, 25),
+        Stroke = Color3.fromRGB(255, 226, 105)
+    },
+    ["เขียว (Green)"] = {
+        Bg = Color3.fromRGB(12, 48, 30),
+        Accent = Color3.fromRGB(22, 219, 125),
+        Stroke = Color3.fromRGB(105, 245, 175)
+    },
+    ["ม่วง (Purple)"] = {
+        Bg = Color3.fromRGB(36, 16, 62),
+        Accent = Color3.fromRGB(168, 85, 247),
+        Stroke = Color3.fromRGB(205, 155, 255)
+    },
+    ["ชมพู (Pink)"] = {
+        Bg = Color3.fromRGB(58, 16, 42),
+        Accent = Color3.fromRGB(255, 77, 166),
+        Stroke = Color3.fromRGB(255, 145, 200)
+    },
+    ["ขาว (White)"] = {
+        Bg = Color3.fromRGB(238, 242, 248),
+        Accent = Color3.fromRGB(30, 41, 59),
+        Stroke = Color3.fromRGB(255, 255, 255)
+    },
+    ["ดำ (Black)"] = {
+        Bg = Color3.fromRGB(10, 10, 14),
+        Accent = Color3.fromRGB(148, 163, 184),
+        Stroke = Color3.fromRGB(60, 65, 78)
+    }
+}
+
+-- ==========================================
 -- เมนูหลัก RAGNA RESHADE (เวอร์ชัน Saimai Town)
 -- ==========================================
 local function OpenRagnaReShadeMain()
@@ -156,7 +207,9 @@ local function OpenRagnaReShadeMain()
         FpsCap = 240,
         ShowFps = false,
         HideWhenRecording = false,
-        MenuTransparency = 0.25,
+        UiTheme = "ใส (Transparent)",
+        MenuTransparency = 0.35,
+        MinimizedToIphonePill = false,
         ToggleKey = "F",
         UnlockMouse = true
     }
@@ -518,7 +571,69 @@ local function OpenRagnaReShadeMain()
         }
     })
 
-    -- ซ่อน UI คำว่า "รีเชด" เวลาอัดคลิป/อัดหน้าจอ และปรับความใสพื้นหลังเมนู
+    -- ปุ่มย่อแบบสีขาวสไตล์ iPhone เมื่อย่อสคริป / ย่อหน้าต่าง
+    local IphonePillGui = Instance.new("ScreenGui")
+    IphonePillGui.Name = "Ragna_IphoneWhitePill"
+    IphonePillGui.ResetOnSpawn = false
+    IphonePillGui.IgnoreGuiInset = true
+    IphonePillGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    IphonePillGui.Parent = GetGuiParent()
+
+    local IphonePill = Instance.new("TextButton")
+    IphonePill.Name = "IphoneMinimizePill"
+    IphonePill.AnchorPoint = Vector2.new(0.5, 0)
+    IphonePill.Position = UDim2.new(0.5, 0, 0, 14)
+    IphonePill.Size = UDim2.fromOffset(148, 34)
+    IphonePill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    IphonePill.BackgroundTransparency = 0.04
+    IphonePill.Text = "  RAGNA • ขยาย"
+    IphonePill.TextColor3 = Color3.fromRGB(17, 24, 39)
+    IphonePill.Font = Enum.Font.GothamBold
+    IphonePill.TextSize = 12.5
+    IphonePill.Visible = false
+    IphonePill.Active = true
+    IphonePill.Draggable = true
+    IphonePill.Parent = IphonePillGui
+
+    local PillCorner = Instance.new("UICorner")
+    PillCorner.CornerRadius = UDim.new(1, 0)
+    PillCorner.Parent = IphonePill
+
+    local PillStroke = Instance.new("UIStroke")
+    PillStroke.Color = Color3.fromRGB(226, 232, 240)
+    PillStroke.Thickness = 1.4
+    PillStroke.Parent = IphonePill
+
+    local function SetWindUIVisibility(show)
+        local targetParent = GetGuiParent()
+        for _, gui in ipairs(targetParent:GetChildren()) do
+            if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
+                for _, frame in ipairs(gui:GetDescendants()) do
+                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 350 and frame.AbsoluteSize.Y > 250 then
+                        frame.Visible = show
+                    end
+                end
+            end
+        end
+    end
+
+    local function ApplyIphoneMinimizeState(minimized)
+        UserState.MinimizedToIphonePill = minimized
+        if minimized then
+            SetWindUIVisibility(false)
+            IphonePill.Visible = not UserState.HideWhenRecording
+        else
+            IphonePill.Visible = false
+            SetWindUIVisibility(true)
+        end
+        PersistState()
+    end
+
+    IphonePill.MouseButton1Click:Connect(function()
+        ApplyIphoneMinimizeState(false)
+    end)
+
+    -- ซ่อน UI คำว่า "รีเชด" เวลาอัดคลิป/อัดหน้าจอ
     local function ApplyRecordingHideState(hideNow)
         local targetParent = GetGuiParent()
         for _, gui in ipairs(targetParent:GetChildren()) do
@@ -526,10 +641,13 @@ local function OpenRagnaReShadeMain()
                 if gui == FpsGui then
                     FpsLabel.Visible = (not hideNow) and UserState.ShowFps
                 end
+                if gui == IphonePillGui then
+                    IphonePill.Visible = (not hideNow) and UserState.MinimizedToIphonePill
+                end
                 for _, obj in ipairs(gui:GetDescendants()) do
                     if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and string.find(tostring(obj.Text), "รีเชด") then
                         local topHolder = obj:FindFirstAncestorWhichIsA("Frame")
-                        if topHolder and topHolder.AbsoluteSize.X <= 160 and topHolder.AbsoluteSize.Y <= 90 then
+                        if topHolder and topHolder.AbsoluteSize.X <= 170 and topHolder.AbsoluteSize.Y <= 95 then
                             topHolder.Visible = not hideNow
                         else
                             obj.Visible = not hideNow
@@ -540,14 +658,32 @@ local function OpenRagnaReShadeMain()
         end
     end
 
-    local function ApplyMenuTransparency(alpha)
-        local cleanAlpha = math.clamp(tonumber(alpha) or 0.25, 0.05, 0.85)
+    -- เปลี่ยนโทนสีทั้ง UI + ปรับความใสพื้นหลัง
+    local function ApplyEntireUiThemeAndTransparency(themeName, alpha)
+        local themeSpec = UI_THEMES[themeName] or UI_THEMES["ใส (Transparent)"]
+        local cleanAlpha = math.clamp(tonumber(alpha) or 0.35, 0.05, 0.9)
+        if themeName == "ใส (Transparent)" then
+            cleanAlpha = math.max(cleanAlpha, 0.55)
+        end
+
         local targetParent = GetGuiParent()
         for _, gui in ipairs(targetParent:GetChildren()) do
             if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
-                for _, frame in ipairs(gui:GetDescendants()) do
-                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 350 and frame.AbsoluteSize.Y > 250 then
-                        frame.BackgroundTransparency = cleanAlpha
+                for _, desc in ipairs(gui:GetDescendants()) do
+                    if desc:IsA("Frame") then
+                        if desc.AbsoluteSize.X > 350 and desc.AbsoluteSize.Y > 250 then
+                            desc.BackgroundColor3 = themeSpec.Bg
+                            desc.BackgroundTransparency = cleanAlpha
+                        elseif desc.AbsoluteSize.X >= 100 and desc.AbsoluteSize.Y >= 24 and desc.AbsoluteSize.Y <= 120 then
+                            desc.BackgroundColor3 = themeSpec.Bg:Lerp(themeSpec.Accent, 0.16)
+                            desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.06, 0.1, 0.92)
+                        end
+                    elseif desc:IsA("UIStroke") then
+                        desc.Color = themeSpec.Stroke
+                    elseif desc:IsA("TextLabel") or desc:IsA("TextButton") then
+                        if themeName == "ขาว (White)" then
+                            desc.TextColor3 = Color3.fromRGB(15, 23, 42)
+                        end
                     end
                 end
             end
@@ -585,8 +721,13 @@ local function OpenRagnaReShadeMain()
         UserState.RealWater = false
         UserState.ShowFps = false
         UserState.HideWhenRecording = false
+        UserState.UiTheme = "ใส (Transparent)"
+        UserState.MenuTransparency = 0.35
+        UserState.MinimizedToIphonePill = false
         FpsLabel.Visible = false
+        IphonePill.Visible = false
         ApplyRecordingHideState(false)
+        ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
 
         if clearSaved then
             ClearUserSettings()
@@ -611,11 +752,15 @@ local function OpenRagnaReShadeMain()
     end
 
     RunService.RenderStepped:Connect(function()
-        ApplyMenuTransparency(UserState.MenuTransparency)
+        ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
+        if UserState.MinimizedToIphonePill then
+            SetWindUIVisibility(false)
+            IphonePill.Visible = not UserState.HideWhenRecording
+        end
         if UserState.HideWhenRecording then
             ApplyRecordingHideState(true)
         end
-        if UnlockMouseEnabled and IsWindUIVisible() then
+        if UnlockMouseEnabled and (IsWindUIVisible() or IphonePill.Visible) then
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
             UserInputService.MouseIconEnabled = true
         end
@@ -708,7 +853,61 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 2: ปรับฟุ้งๆ แยกเฉพาะ
+    -- แท็บ 2 (หมวดหมู่แยก): โทนสี UI & ความใส
+    -- ==========================================
+    local ThemeTab = Window:Tab({ Title = "โทนสี UI", Icon = "palette" })
+    ThemeTab:Dropdown({
+        Title = "เลือกโทนสีทั้ง UI",
+        Desc = "เปลี่ยนสีทั้งเมนู (ใส, ฟ้า, แดง, เหลือง, เขียว, ม่วง, ชมพู, ขาว, ดำ)",
+        Values = {
+            "ใส (Transparent)",
+            "ฟ้า (Blue)",
+            "แดง (Red)",
+            "เหลือง (Yellow)",
+            "เขียว (Green)",
+            "ม่วง (Purple)",
+            "ชมพู (Pink)",
+            "ขาว (White)",
+            "ดำ (Black)"
+        },
+        Value = UserState.UiTheme,
+        Callback = function(opt)
+            UserState.UiTheme = opt
+            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
+            PersistState()
+        end
+    })
+    ThemeTab:Slider({
+        Title = "ปรับความใสพื้นหลังเมนู",
+        Step = 0.05,
+        Value = { Min = 0.05, Max = 0.85, Default = UserState.MenuTransparency },
+        Callback = function(val)
+            UserState.MenuTransparency = val
+            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
+            PersistState()
+        end
+    })
+    ThemeTab:Toggle({
+        Title = "ย่อสคริปเป็นปุ่มขาวสไตล์ iPhone",
+        Desc = "ย่อเมนูให้เป็นแถบสีขาวเล็กๆ ด้านบน กดขยายกลับได้",
+        Value = UserState.MinimizedToIphonePill,
+        Callback = function(state)
+            ApplyIphoneMinimizeState(state)
+        end
+    })
+    ThemeTab:Button({
+        Title = "คืนค่าโทนสี UI เป็นโทนใส",
+        Desc = "รีเซ็ตโทนสี UI และความใสกลับเป็นค่าเริ่มต้น",
+        Callback = function()
+            UserState.UiTheme = "ใส (Transparent)"
+            UserState.MenuTransparency = 0.55
+            ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
+            PersistState()
+        end
+    })
+
+    -- ==========================================
+    -- แท็บ 3: ปรับฟุ้งๆ แยกเฉพาะ
     -- ==========================================
     local MistTab = Window:Tab({ Title = "ปรับฟุ้งๆ แยก", Icon = "cloud" })
     MistTab:Toggle({
@@ -756,7 +955,7 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 3: พื้นน้ำ & เงา (Saimai Town)
+    -- แท็บ 4: พื้นน้ำ & เงา (Saimai Town)
     -- ==========================================
     local WaterTab = Window:Tab({ Title = "พื้นน้ำ & เงา", Icon = "droplets" })
     WaterTab:Toggle({
@@ -828,7 +1027,7 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 4: ปรับสี แสง และเอฟเฟกต์เพิ่ม
+    -- แท็บ 5: ปรับสี แสง และเอฟเฟกต์เพิ่ม
     -- ==========================================
     local TuneTab = Window:Tab({ Title = "สี & แสงเพิ่ม", Icon = "sliders" })
     TuneTab:Slider({
@@ -889,7 +1088,7 @@ local function OpenRagnaReShadeMain()
     })
 
     -- ==========================================
-    -- แท็บ 5: FPS, อัดคลิป, ความใสเมนู & ตั้งค่า
+    -- แท็บ 6: FPS, อัดคลิป & ตั้งค่า
     -- ==========================================
     local FpsTab = Window:Tab({ Title = "FPS & ตั้งค่า", Icon = "gauge" })
     FpsTab:Toggle({
@@ -899,16 +1098,6 @@ local function OpenRagnaReShadeMain()
         Callback = function(state)
             UserState.HideWhenRecording = state
             ApplyRecordingHideState(state)
-            PersistState()
-        end
-    })
-    FpsTab:Slider({
-        Title = "ความโปร่งใสพื้นหลังเมนู",
-        Step = 0.05,
-        Value = { Min = 0.05, Max = 0.85, Default = UserState.MenuTransparency },
-        Callback = function(val)
-            UserState.MenuTransparency = val
-            ApplyMenuTransparency(val)
             PersistState()
         end
     })
@@ -968,7 +1157,7 @@ local function OpenRagnaReShadeMain()
     -- คืนค่าที่เคยเปิด/ตั้งไว้เมื่อรันรอบก่อนหน้า
     task.defer(function()
         ApplyFPSCap(UserState.FpsCap)
-        ApplyMenuTransparency(UserState.MenuTransparency)
+        ApplyEntireUiThemeAndTransparency(UserState.UiTheme, UserState.MenuTransparency)
         if UserState.PresetMode and UserState.PresetMode ~= 1 then
             ApplyPreset(UserState.PresetMode)
         end
@@ -1000,6 +1189,7 @@ local function OpenRagnaReShadeMain()
             DepthOfField.NearIntensity = 0
         end
         FpsLabel.Visible = (not UserState.HideWhenRecording) and UserState.ShowFps
+        ApplyIphoneMinimizeState(UserState.MinimizedToIphonePill)
         ApplyRecordingHideState(UserState.HideWhenRecording)
     end)
 end
