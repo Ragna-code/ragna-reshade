@@ -101,7 +101,7 @@ local function CheckKeyAnyCase(userInput)
 end
 
 -- ==========================================
--- รายการโทนสี UI ทั้งเมนู
+-- รายการโทนสี UI เฉพาะตัวเมนู
 -- ==========================================
 local UI_THEMES = {
     ["ใส (Transparent)"] = {
@@ -592,11 +592,30 @@ local function OpenRagnaReShadeMain()
         end
     end
 
+    local function IsFullScreenBackdrop(frame)
+        local vp = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280, 720)
+        if frame.Size.X.Scale >= 0.95 and frame.Size.Y.Scale >= 0.95 then
+            return true
+        end
+        if frame.AbsoluteSize.X >= vp.X * 0.92 and frame.AbsoluteSize.Y >= vp.Y * 0.92 then
+            return true
+        end
+        return false
+    end
+
+    local function IsMenuWindowCard(frame)
+        if IsFullScreenBackdrop(frame) then return false end
+        if frame.AbsoluteSize.X >= 360 and frame.AbsoluteSize.X <= 820 and frame.AbsoluteSize.Y >= 240 and frame.AbsoluteSize.Y <= 680 then
+            return true
+        end
+        return false
+    end
+
     local function ApplyEntireUiThemeAndTransparency(themeName, alpha)
         local themeSpec = UI_THEMES[themeName] or UI_THEMES["ใส (Transparent)"]
-        local cleanAlpha = math.clamp(tonumber(alpha) or 0.35, 0.05, 0.9)
+        local cleanAlpha = math.clamp(tonumber(alpha) or 0.35, 0.05, 0.85)
         if themeName == "ใส (Transparent)" then
-            cleanAlpha = math.max(cleanAlpha, 0.55)
+            cleanAlpha = math.max(cleanAlpha, 0.52)
         end
 
         local targetParent = GetGuiParent()
@@ -604,15 +623,20 @@ local function OpenRagnaReShadeMain()
             if gui:IsA("ScreenGui") and gui ~= FpsGui and gui.Name ~= "Ragna_SimpleKeyUI" then
                 for _, desc in ipairs(gui:GetDescendants()) do
                     if desc:IsA("Frame") then
-                        if desc.AbsoluteSize.X > 350 and desc.AbsoluteSize.Y > 250 then
+                        if IsFullScreenBackdrop(desc) then
+                            -- ไม่ไปปรับสีหรือความทึบของฉากเต็มจอ เพื่อไม่ให้ทั้งจอมืดมัว
+                        elseif IsMenuWindowCard(desc) then
                             desc.BackgroundColor3 = themeSpec.Bg
                             desc.BackgroundTransparency = cleanAlpha
-                        elseif desc.AbsoluteSize.X >= 100 and desc.AbsoluteSize.Y >= 24 and desc.AbsoluteSize.Y <= 120 then
+                        elseif desc.AbsoluteSize.X >= 100 and desc.AbsoluteSize.X <= 360 and desc.AbsoluteSize.Y >= 24 and desc.AbsoluteSize.Y <= 110 then
                             desc.BackgroundColor3 = themeSpec.Bg:Lerp(themeSpec.Accent, 0.16)
-                            desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.06, 0.1, 0.92)
+                            desc.BackgroundTransparency = math.clamp(cleanAlpha + 0.06, 0.12, 0.9)
                         end
                     elseif desc:IsA("UIStroke") then
-                        desc.Color = themeSpec.Stroke
+                        local parentFrame = desc.Parent
+                        if parentFrame and parentFrame:IsA("Frame") and not IsFullScreenBackdrop(parentFrame) then
+                            desc.Color = themeSpec.Stroke
+                        end
                     elseif desc:IsA("TextLabel") or desc:IsA("TextButton") then
                         if themeName == "ขาว (White)" then
                             desc.TextColor3 = Color3.fromRGB(15, 23, 42)
@@ -673,7 +697,7 @@ local function OpenRagnaReShadeMain()
         for _, gui in ipairs(targetParent:GetChildren()) do
             if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
                 for _, frame in ipairs(gui:GetDescendants()) do
-                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 350 and frame.AbsoluteSize.Y > 250 and frame.Visible then
+                    if frame:IsA("Frame") and IsMenuWindowCard(frame) and frame.Visible then
                         return true
                     end
                 end
@@ -780,8 +804,8 @@ local function OpenRagnaReShadeMain()
     -- ==========================================
     local ThemeTab = Window:Tab({ Title = "โทนสี UI", Icon = "palette" })
     ThemeTab:Dropdown({
-        Title = "เลือกโทนสีทั้ง UI",
-        Desc = "เปลี่ยนสีทั้งเมนู (ใส, ฟ้า, แดง, เหลือง, เขียว, ม่วง, ชมพู, ขาว, ดำ)",
+        Title = "เลือกโทนสีเฉพาะตัวเมนู",
+        Desc = "เปลี่ยนสีเฉพาะตัวหน้าต่างเมนู (ใส, ฟ้า, แดง, เหลือง, เขียว, ม่วง, ชมพู, ขาว, ดำ)",
         Values = {
             "ใส (Transparent)",
             "ฟ้า (Blue)",
@@ -801,7 +825,7 @@ local function OpenRagnaReShadeMain()
         end
     })
     ThemeTab:Slider({
-        Title = "ปรับความใสพื้นหลังเมนู",
+        Title = "ปรับความใสเฉพาะตัวเมนู",
         Step = 0.05,
         Value = { Min = 0.05, Max = 0.85, Default = UserState.MenuTransparency },
         Callback = function(val)
@@ -811,8 +835,8 @@ local function OpenRagnaReShadeMain()
         end
     })
     ThemeTab:Button({
-        Title = "คืนค่าโทนสี UI เป็นโทนใส",
-        Desc = "รีเซ็ตโทนสี UI และความใสกลับเป็นค่าเริ่มต้น",
+        Title = "คืนค่าโทนสีเฉพาะเมนูเป็นโทนใส",
+        Desc = "รีเซ็ตโทนสีและความใสของตัวเมนูกลับเป็นค่าเริ่มต้น",
         Callback = function()
             UserState.UiTheme = "ใส (Transparent)"
             UserState.MenuTransparency = 0.55
