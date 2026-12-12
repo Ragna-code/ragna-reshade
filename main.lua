@@ -1,4 +1,5 @@
 local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+local HttpService = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local Terrain = workspace:FindFirstChildOfClass("Terrain")
@@ -8,12 +9,44 @@ local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local LocalPlayer = Players.LocalPlayer
 
+local SAVE_FOLDER = "RagnaReShade_SaimaiTown"
+local SAVE_FILE = SAVE_FOLDER .. "/saved_settings.json"
+
 local function GetGuiParent()
     if gethui then
         local ok, res = pcall(gethui)
         if ok and res then return res end
     end
     return CoreGui
+end
+
+local function SaveUserSettings(tbl)
+    if not writefile then return end
+    pcall(function()
+        if makefolder and isfolder and not isfolder(SAVE_FOLDER) then
+            makefolder(SAVE_FOLDER)
+        end
+        writefile(SAVE_FILE, HttpService:JSONEncode(tbl))
+    end)
+end
+
+local function LoadUserSettings()
+    if not (isfile and readfile and isfile(SAVE_FILE)) then return nil end
+    local ok, raw = pcall(readfile, SAVE_FILE)
+    if not ok or not raw or raw == "" then return nil end
+    local decOk, data = pcall(function()
+        return HttpService:JSONDecode(raw)
+    end)
+    if decOk and type(data) == "table" then
+        return data
+    end
+    return nil
+end
+
+local function ClearUserSettings()
+    if delfile and isfile and isfile(SAVE_FILE) then
+        pcall(delfile, SAVE_FILE)
+    end
 end
 
 -- ==========================================
@@ -106,6 +139,40 @@ local function OpenRagnaReShadeMain()
     } or nil
 
     local ModifiedParts = {}
+
+    local UserState = {
+        SoftMist = false,
+        PresetMode = 1,
+        SunsetWarmth = 1.0,
+        ClockTime = DefaultLighting.ClockTime,
+        Brightness = DefaultLighting.Brightness,
+        Saturation = 0,
+        Contrast = 0,
+        DOF = false,
+        WaterGroundEnabled = false,
+        WaterGroundReflect = 0.55,
+        WaterGroundStyle = "7. พื้น Saimai Town (ถนน/ลานปูนเงา)",
+        RealWater = false,
+        FpsCap = 240,
+        ShowFps = false,
+        HideWhenRecording = false,
+        MenuTransparency = 0.25,
+        ToggleKey = "F",
+        UnlockMouse = true
+    }
+
+    local savedData = LoadUserSettings()
+    if savedData then
+        for k, v in pairs(savedData) do
+            if UserState[k] ~= nil then
+                UserState[k] = v
+            end
+        end
+    end
+
+    local function PersistState()
+        SaveUserSettings(UserState)
+    end
 
     local function GetOrCreate(className, name)
         local obj = Lighting:FindFirstChild(name)
@@ -231,30 +298,14 @@ local function OpenRagnaReShadeMain()
 
     local function ResetMistAndBloom()
         ToggleSoftMist(false)
+        UserState.SoftMist = false
         SunRays.Enabled = false
         SunRays.Intensity = 0
         SunRays.Spread = 0.5
         Lighting.FogStart = DefaultLighting.FogStart
         Lighting.FogEnd = DefaultLighting.FogEnd
         Lighting.FogColor = DefaultLighting.FogColor
-    end
-
-    local function ResetAllToDefault()
-        RemoveMirrorWater()
-        RestoreModifiedParts()
-        for prop, val in pairs(DefaultLighting) do
-            pcall(function() Lighting[prop] = val end)
-        end
-        ResetMistAndBloom()
-        ColorCorrection.Enabled = false
-        ColorCorrection.Brightness = 0
-        ColorCorrection.Contrast = 0
-        ColorCorrection.Saturation = 0
-        ColorCorrection.TintColor = Color3.fromRGB(255, 255, 255)
-        DepthOfField.Enabled = false
-        if Terrain and DefaultTerrainWater then
-            for k, v in pairs(DefaultTerrainWater) do Terrain[k] = v end
-        end
+        PersistState()
     end
 
     local function ApplySunsetPreset(warmthFactor)
@@ -299,7 +350,7 @@ local function OpenRagnaReShadeMain()
         ColorCorrection.Enabled = true
         SunRays.Enabled = true
 
-        if mode == 1 then -- เช้าใสๆ ไม่แสบตา
+        if mode == 1 then
             Lighting.Brightness = 1.55
             Lighting.ClockTime = 8.2
             Lighting.Ambient = Color3.fromRGB(60, 65, 78)
@@ -310,9 +361,9 @@ local function OpenRagnaReShadeMain()
             ColorCorrection.Brightness = 0; ColorCorrection.Contrast = 0.16; ColorCorrection.Saturation = 0.35; ColorCorrection.TintColor = Color3.fromRGB(252, 252, 255)
             SunRays.Intensity = 0.05; SunRays.Spread = 0.45
             Atmosphere.Density = 0.22; Atmosphere.Offset = 0.3; Atmosphere.Color = Color3.fromRGB(195, 208, 225); Atmosphere.Decay = Color3.fromRGB(110, 120, 138); Atmosphere.Glare = 0.08; Atmosphere.Haze = 0.9
-        elseif mode == 2 then -- แสงเย็นพระอาทิตย์ตก
-            ApplySunsetPreset(1)
-        elseif mode == 3 then -- กลางคืนนีออนคมชัด
+        elseif mode == 2 then
+            ApplySunsetPreset(UserState.SunsetWarmth)
+        elseif mode == 3 then
             Lighting.Brightness = 1.6
             Lighting.ClockTime = 21.5
             Lighting.Ambient = Color3.fromRGB(40, 46, 72)
@@ -325,10 +376,6 @@ local function OpenRagnaReShadeMain()
             Atmosphere.Density = 0.24; Atmosphere.Offset = 0.3; Atmosphere.Color = Color3.fromRGB(70, 85, 130); Atmosphere.Decay = Color3.fromRGB(30, 35, 60); Atmosphere.Glare = 0.1; Atmosphere.Haze = 1.0
         end
     end
-
-    local WaterGroundEnabled = false
-    local WaterGroundReflect = 0.55
-    local WaterGroundStyle = "7. พื้น Saimai Town (ถนน/ลานปูนเงา)"
 
     local function IsCandidateFloor(obj)
         if not obj:IsA("BasePart") or obj:IsA("Terrain") then return false end
@@ -450,25 +497,105 @@ local function OpenRagnaReShadeMain()
         Title = "RAGNA RESHADE",
         Icon = "sparkles",
         Author = "Saimai Town Edition (กด F เปิด/ปิด)",
-        Folder = "RagnaReShade_SaimaiTown",
+        Folder = SAVE_FOLDER,
         Size = UDim2.fromOffset(500, 390),
         Transparent = true,
         Theme = "Dark",
         SideBarWidth = 148,
-        Key = Enum.KeyCode.F,
+        Key = Enum.KeyCode[UserState.ToggleKey] or Enum.KeyCode.F,
         OpenButton = {
             Title = "รีเชด",
             Icon = "sparkles",
             CornerRadius = UDim.new(1, 0),
             StrokeThickness = 2,
-            Color = ColorSequence.new(Color3.fromHex("#00E5FF"), Color3.fromHex("#7C4DFF")),
+            Color = ColorSequence.new(
+                Color3.fromHex("#00E5FF"),
+                Color3.fromHex("#7C4DFF")
+            ),
             OnlyMobile = false,
             Enabled = true,
             Draggable = true
         }
     })
 
-    local UnlockMouseEnabled = true
+    -- ซ่อน UI คำว่า "รีเชด" เวลาอัดคลิป/อัดหน้าจอ และปรับความใสพื้นหลังเมนู
+    local function ApplyRecordingHideState(hideNow)
+        local targetParent = GetGuiParent()
+        for _, gui in ipairs(targetParent:GetChildren()) do
+            if gui:IsA("ScreenGui") then
+                if gui == FpsGui then
+                    FpsLabel.Visible = (not hideNow) and UserState.ShowFps
+                end
+                for _, obj in ipairs(gui:GetDescendants()) do
+                    if (obj:IsA("TextButton") or obj:IsA("TextLabel")) and string.find(tostring(obj.Text), "รีเชด") then
+                        local topHolder = obj:FindFirstAncestorWhichIsA("Frame")
+                        if topHolder and topHolder.AbsoluteSize.X <= 160 and topHolder.AbsoluteSize.Y <= 90 then
+                            topHolder.Visible = not hideNow
+                        else
+                            obj.Visible = not hideNow
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local function ApplyMenuTransparency(alpha)
+        local cleanAlpha = math.clamp(tonumber(alpha) or 0.25, 0.05, 0.85)
+        local targetParent = GetGuiParent()
+        for _, gui in ipairs(targetParent:GetChildren()) do
+            if gui:IsA("ScreenGui") and (string.find(gui.Name, "WindUI") or gui:FindFirstChild("Main", true)) then
+                for _, frame in ipairs(gui:GetDescendants()) do
+                    if frame:IsA("Frame") and frame.AbsoluteSize.X > 350 and frame.AbsoluteSize.Y > 250 then
+                        frame.BackgroundTransparency = cleanAlpha
+                    end
+                end
+            end
+        end
+    end
+
+    local function ResetAllToDefault(clearSaved)
+        RemoveMirrorWater()
+        RestoreModifiedParts()
+        for prop, val in pairs(DefaultLighting) do
+            pcall(function() Lighting[prop] = val end)
+        end
+        ResetMistAndBloom()
+        ColorCorrection.Enabled = false
+        ColorCorrection.Brightness = 0
+        ColorCorrection.Contrast = 0
+        ColorCorrection.Saturation = 0
+        ColorCorrection.TintColor = Color3.fromRGB(255, 255, 255)
+        DepthOfField.Enabled = false
+        if Terrain and DefaultTerrainWater then
+            for k, v in pairs(DefaultTerrainWater) do Terrain[k] = v end
+        end
+
+        UserState.SoftMist = false
+        UserState.PresetMode = 1
+        UserState.SunsetWarmth = 1.0
+        UserState.ClockTime = DefaultLighting.ClockTime
+        UserState.Brightness = DefaultLighting.Brightness
+        UserState.Saturation = 0
+        UserState.Contrast = 0
+        UserState.DOF = false
+        UserState.WaterGroundEnabled = false
+        UserState.WaterGroundReflect = 0.55
+        UserState.WaterGroundStyle = "7. พื้น Saimai Town (ถนน/ลานปูนเงา)"
+        UserState.RealWater = false
+        UserState.ShowFps = false
+        UserState.HideWhenRecording = false
+        FpsLabel.Visible = false
+        ApplyRecordingHideState(false)
+
+        if clearSaved then
+            ClearUserSettings()
+        else
+            PersistState()
+        end
+    end
+
+    local UnlockMouseEnabled = UserState.UnlockMouse
     local function IsWindUIVisible()
         local targetParent = GetGuiParent()
         for _, gui in ipairs(targetParent:GetChildren()) do
@@ -484,20 +611,29 @@ local function OpenRagnaReShadeMain()
     end
 
     RunService.RenderStepped:Connect(function()
+        ApplyMenuTransparency(UserState.MenuTransparency)
+        if UserState.HideWhenRecording then
+            ApplyRecordingHideState(true)
+        end
         if UnlockMouseEnabled and IsWindUIVisible() then
             UserInputService.MouseBehavior = Enum.MouseBehavior.Default
             UserInputService.MouseIconEnabled = true
         end
     end)
 
-    local currentSunsetWarmth = 1
-
+    -- ==========================================
+    -- แท็บ 1: โหมดภาพสวย & รีค่า
+    -- ==========================================
     local PresetTab = Window:Tab({ Title = "โหมดภาพสวย", Icon = "sparkles" })
     PresetTab:Toggle({
         Title = "เปิด/ปิด โหมดฟุ้งๆ (Soft Mist / Foggy)",
         Desc = "เปิดหมอกฟุ้งละมุนและแสงฟุ้งนุ่มๆ",
-        Value = false,
-        Callback = function(state) ToggleSoftMist(state) end
+        Value = UserState.SoftMist,
+        Callback = function(state)
+            UserState.SoftMist = state
+            ToggleSoftMist(state)
+            PersistState()
+        end
     })
     PresetTab:Dropdown({
         Title = "เลือกโหมดภาพสวย",
@@ -506,31 +642,45 @@ local function OpenRagnaReShadeMain()
             "2. แสงเย็นพระอาทิตย์ตก",
             "3. กลางคืนนีออนคมชัด"
         },
-        Value = "1. เช้าใสๆ ไม่แสบตา",
+        Value = (UserState.PresetMode == 2 and "2. แสงเย็นพระอาทิตย์ตก")
+            or (UserState.PresetMode == 3 and "3. กลางคืนนีออนคมชัด")
+            or "1. เช้าใสๆ ไม่แสบตา",
         Callback = function(opt)
-            ApplyPreset(tonumber(string.sub(opt, 1, 1)) or 1)
+            local idx = tonumber(string.sub(opt, 1, 1)) or 1
+            UserState.PresetMode = idx
+            ApplyPreset(idx)
+            PersistState()
             WindUI:Notify({ Title = "รีเชด", Content = "ใช้งาน: " .. opt, Duration = 2 })
         end
     })
     PresetTab:Button({
         Title = "เปิดแสงเย็นพระอาทิตย์ตก",
         Desc = "ปรับแสงเย็นโทนพระอาทิตย์ตกทันที",
-        Callback = function() ApplySunsetPreset(currentSunsetWarmth) end
+        Callback = function()
+            UserState.PresetMode = 2
+            ApplySunsetPreset(UserState.SunsetWarmth)
+            PersistState()
+        end
     })
     PresetTab:Slider({
         Title = "ความเข้มแสงพระอาทิตย์ตก",
         Step = 0.1,
-        Value = { Min = 0.2, Max = 2.0, Default = 1.0 },
+        Value = { Min = 0.2, Max = 2.0, Default = UserState.SunsetWarmth },
         Callback = function(val)
-            currentSunsetWarmth = val
-            ApplySunsetPreset(currentSunsetWarmth)
+            UserState.SunsetWarmth = val
+            ApplySunsetPreset(val)
+            PersistState()
         end
     })
     PresetTab:Slider({
         Title = "ชั่วโมงพระอาทิตย์ตก (ClockTime)",
         Step = 0.1,
-        Value = { Min = 16.5, Max = 19.0, Default = 17.5 },
-        Callback = function(val) Lighting.ClockTime = val end
+        Value = { Min = 16.5, Max = 19.0, Default = math.clamp(UserState.ClockTime, 16.5, 19.0) },
+        Callback = function(val)
+            UserState.ClockTime = val
+            Lighting.ClockTime = val
+            PersistState()
+        end
     })
     PresetTab:Button({
         Title = "รีค่าความฟุ้ง / หมอก / แสงฟุ้ง (แยกเฉพาะ)",
@@ -544,17 +694,32 @@ local function OpenRagnaReShadeMain()
         Title = "🔄 รีเซ็ตทั้งหมดกลับเป็นค่าเดิมของแมพ",
         Desc = "คืนค่าแสง สี หมอก พื้นน้ำ พื้นผิว และแผ่นน้ำจำลองทั้งหมด",
         Callback = function()
-            ResetAllToDefault()
+            ResetAllToDefault(false)
             WindUI:Notify({ Title = "รีเชด", Content = "รีเซ็ตทั้งหมดกลับเป็นค่าเดิมแล้ว", Duration = 2 })
         end
     })
+    PresetTab:Button({
+        Title = "🗑️ ล้างค่าที่เคยตั้งไว้ (รีเซ็ตค่าเซฟ)",
+        Desc = "ลบค่าที่บันทึกไว้สำหรับรันรอบหน้าและคืนค่าเริ่มต้น",
+        Callback = function()
+            ResetAllToDefault(true)
+            WindUI:Notify({ Title = "รีเชด", Content = "ล้างค่าที่เคยตั้งไว้เรียบร้อยแล้ว", Duration = 2.5 })
+        end
+    })
 
+    -- ==========================================
+    -- แท็บ 2: ปรับฟุ้งๆ แยกเฉพาะ
+    -- ==========================================
     local MistTab = Window:Tab({ Title = "ปรับฟุ้งๆ แยก", Icon = "cloud" })
     MistTab:Toggle({
         Title = "เปิด/ปิด โหมดฟุ้งๆ (Soft Mist)",
         Desc = "สวิตช์เปิด-ปิดความฟุ้งละมุน",
-        Value = false,
-        Callback = function(state) ToggleSoftMist(state) end
+        Value = UserState.SoftMist,
+        Callback = function(state)
+            UserState.SoftMist = state
+            ToggleSoftMist(state)
+            PersistState()
+        end
     })
     MistTab:Slider({
         Title = "ความฟุ้งระยะไกล (Atmosphere Density)",
@@ -589,23 +754,19 @@ local function OpenRagnaReShadeMain()
             SunRays.Spread = 0.5
         end
     })
-    MistTab:Button({
-        Title = "รีค่าความฟุ้ง / หมอก / แสงฟุ้ง",
-        Desc = "ล้างค่าฟุ้งและหมอกที่ปรับแยกไว้",
-        Callback = function()
-            ResetMistAndBloom()
-            WindUI:Notify({ Title = "รีเชด", Content = "รีค่าความฟุ้งและหมอกเรียบร้อย", Duration = 2 })
-        end
-    })
 
+    -- ==========================================
+    -- แท็บ 3: พื้นน้ำ & เงา (Saimai Town)
+    -- ==========================================
     local WaterTab = Window:Tab({ Title = "พื้นน้ำ & เงา", Icon = "droplets" })
     WaterTab:Toggle({
         Title = "เปิดใช้งานพื้นเงา / พื้นน้ำที่เลือก",
         Desc = "ปรับพื้นถนน/ลานกว้างตามสไตล์ที่เลือก (เดินได้ปกติ)",
-        Value = false,
+        Value = UserState.WaterGroundEnabled,
         Callback = function(state)
-            WaterGroundEnabled = state
-            ToggleWaterGround(state, WaterGroundStyle, WaterGroundReflect)
+            UserState.WaterGroundEnabled = state
+            ToggleWaterGround(state, UserState.WaterGroundStyle, UserState.WaterGroundReflect)
+            PersistState()
         end
     })
     WaterTab:Dropdown({
@@ -618,19 +779,25 @@ local function OpenRagnaReShadeMain()
             "4. พื้นน้ำลากูน (Lagoon Teal)",
             "5. พื้นกระจกเงา (Mirror Gloss)"
         },
-        Value = "7. พื้น Saimai Town (ถนน/ลานปูนเงา)",
+        Value = UserState.WaterGroundStyle,
         Callback = function(opt)
-            WaterGroundStyle = opt
-            if WaterGroundEnabled then ToggleWaterGround(true, WaterGroundStyle, WaterGroundReflect) end
+            UserState.WaterGroundStyle = opt
+            if UserState.WaterGroundEnabled then
+                ToggleWaterGround(true, UserState.WaterGroundStyle, UserState.WaterGroundReflect)
+            end
+            PersistState()
         end
     })
     WaterTab:Slider({
         Title = "ความแรงเงาสะท้อนบนพื้น",
         Step = 0.05,
-        Value = { Min = 0.1, Max = 1, Default = 0.55 },
+        Value = { Min = 0.1, Max = 1, Default = UserState.WaterGroundReflect },
         Callback = function(val)
-            WaterGroundReflect = val
-            if WaterGroundEnabled then ToggleWaterGround(true, WaterGroundStyle, WaterGroundReflect) end
+            UserState.WaterGroundReflect = val
+            if UserState.WaterGroundEnabled then
+                ToggleWaterGround(true, UserState.WaterGroundStyle, UserState.WaterGroundReflect)
+            end
+            PersistState()
         end
     })
     WaterTab:Button({
@@ -652,83 +819,189 @@ local function OpenRagnaReShadeMain()
     WaterTab:Toggle({
         Title = "ปรับน้ำทะเล/แม่น้ำในแมพให้ใสสะท้อนเงา",
         Desc = "เพิ่มความใสและคลื่นสะท้อนให้น้ำจริงในแมพ",
-        Value = false,
-        Callback = function(state) ToggleRealWater(state) end
+        Value = UserState.RealWater,
+        Callback = function(state)
+            UserState.RealWater = state
+            ToggleRealWater(state)
+            PersistState()
+        end
     })
 
+    -- ==========================================
+    -- แท็บ 4: ปรับสี แสง และเอฟเฟกต์เพิ่ม
+    -- ==========================================
     local TuneTab = Window:Tab({ Title = "สี & แสงเพิ่ม", Icon = "sliders" })
     TuneTab:Slider({
         Title = "ความสดของสี (Saturation)",
         Step = 0.05,
-        Value = { Min = -0.5, Max = 1.5, Default = 0 },
-        Callback = function(val) ColorCorrection.Enabled = true; ColorCorrection.Saturation = val end
+        Value = { Min = -0.5, Max = 1.5, Default = UserState.Saturation },
+        Callback = function(val)
+            UserState.Saturation = val
+            ColorCorrection.Enabled = true
+            ColorCorrection.Saturation = val
+            PersistState()
+        end
     })
     TuneTab:Slider({
         Title = "ความคมชัด/เข้มข้น (Contrast)",
         Step = 0.02,
-        Value = { Min = -0.5, Max = 0.8, Default = 0 },
-        Callback = function(val) ColorCorrection.Enabled = true; ColorCorrection.Contrast = val end
+        Value = { Min = -0.5, Max = 0.8, Default = UserState.Contrast },
+        Callback = function(val)
+            UserState.Contrast = val
+            ColorCorrection.Enabled = true
+            ColorCorrection.Contrast = val
+            PersistState()
+        end
     })
     TuneTab:Slider({
         Title = "ความสว่างแสงแดด (Brightness)",
         Step = 0.05,
-        Value = { Min = 0.2, Max = 4, Default = DefaultLighting.Brightness },
-        Callback = function(val) Lighting.Brightness = val end
+        Value = { Min = 0.2, Max = 4, Default = UserState.Brightness },
+        Callback = function(val)
+            UserState.Brightness = val
+            Lighting.Brightness = val
+            PersistState()
+        end
     })
     TuneTab:Slider({
         Title = "เวลาในเกม (ClockTime)",
         Step = 0.2,
-        Value = { Min = 0, Max = 24, Default = DefaultLighting.ClockTime },
-        Callback = function(val) Lighting.ClockTime = val end
+        Value = { Min = 0, Max = 24, Default = UserState.ClockTime },
+        Callback = function(val)
+            UserState.ClockTime = val
+            Lighting.ClockTime = val
+            PersistState()
+        end
     })
     TuneTab:Toggle({
         Title = "เบลอฉากหลัง (Depth of Field)",
         Desc = "เบลอระยะไกลให้ภาพมีมิติมากขึ้น",
-        Value = false,
+        Value = UserState.DOF,
         Callback = function(state)
+            UserState.DOF = state
             DepthOfField.Enabled = state
             DepthOfField.FarIntensity = 0.25
             DepthOfField.FocusDistance = 40
             DepthOfField.InFocusRadius = 30
             DepthOfField.NearIntensity = 0
+            PersistState()
         end
     })
 
+    -- ==========================================
+    -- แท็บ 5: FPS, อัดคลิป, ความใสเมนู & ตั้งค่า
+    -- ==========================================
     local FpsTab = Window:Tab({ Title = "FPS & ตั้งค่า", Icon = "gauge" })
+    FpsTab:Toggle({
+        Title = "ซ่อน UI คำว่า \"รีเชด\" เวลาอัดคลิป/อัดหน้าจอ",
+        Desc = "เปิดไว้เวลาอัดคลิปเพื่อซ่อนปุ่มคำว่ารีเชดบนหน้าจอ",
+        Value = UserState.HideWhenRecording,
+        Callback = function(state)
+            UserState.HideWhenRecording = state
+            ApplyRecordingHideState(state)
+            PersistState()
+        end
+    })
+    FpsTab:Slider({
+        Title = "ความโปร่งใสพื้นหลังเมนู",
+        Step = 0.05,
+        Value = { Min = 0.05, Max = 0.85, Default = UserState.MenuTransparency },
+        Callback = function(val)
+            UserState.MenuTransparency = val
+            ApplyMenuTransparency(val)
+            PersistState()
+        end
+    })
     FpsTab:Slider({
         Title = "กำหนดค่า FPS (60 - 560)",
         Step = 10,
-        Value = { Min = 60, Max = 560, Default = 240 },
-        Callback = function(val) ApplyFPSCap(val) end
+        Value = { Min = 60, Max = 560, Default = UserState.FpsCap },
+        Callback = function(val)
+            UserState.FpsCap = val
+            ApplyFPSCap(val)
+            PersistState()
+        end
     })
     FpsTab:Button({
         Title = "ปลดล็อกสูงสุด 560 FPS ทันที",
         Desc = "ตั้งค่าลิมิตเฟรมเป็น 560 FPS (ขึ้นอยู่กับตัวรันและสเปคเครื่อง)",
         Callback = function()
+            UserState.FpsCap = 560
             ApplyFPSCap(560)
+            PersistState()
             WindUI:Notify({ Title = "FPS Cap", Content = "ตั้งค่า FPS เป็น 560 แล้ว", Duration = 2 })
         end
     })
     FpsTab:Toggle({
         Title = "แสดงตัวนับ FPS มุมขวาบน (อักษรสีขาว)",
         Desc = "แสดงตัวเลข FPS สีขาวล้วนที่มุมขวาบนของหน้าจอ",
-        Value = false,
-        Callback = function(state) FpsLabel.Visible = state end
+        Value = UserState.ShowFps,
+        Callback = function(state)
+            UserState.ShowFps = state
+            FpsLabel.Visible = (not UserState.HideWhenRecording) and state
+            PersistState()
+        end
     })
     FpsTab:Keybind({
         Title = "ปุ่มเปิด/ปิดเมนู (ค่าเริ่มต้น F)",
         Desc = "คลิกเพื่อเปลี่ยนปุ่มคีย์ลัดได้ตามต้องการ",
-        Value = "F",
+        Value = UserState.ToggleKey,
         Callback = function(v)
-            if Enum.KeyCode[v] then Window:SetToggleKey(Enum.KeyCode[v]) end
+            if Enum.KeyCode[v] then
+                UserState.ToggleKey = v
+                Window:SetToggleKey(Enum.KeyCode[v])
+                PersistState()
+            end
         end
     })
     FpsTab:Toggle({
         Title = "โชว์เมาส์อัตโนมัติเวลาเปิดเมนู",
         Desc = "ช่วยให้กดเมนูได้แม้เล่นมุมมองที่ 1 หรือ Shift Lock",
-        Value = true,
-        Callback = function(state) UnlockMouseEnabled = state end
+        Value = UserState.UnlockMouse,
+        Callback = function(state)
+            UserState.UnlockMouse = state
+            UnlockMouseEnabled = state
+            PersistState()
+        end
     })
+
+    -- คืนค่าที่เคยเปิด/ตั้งไว้เมื่อรันรอบก่อนหน้า
+    task.defer(function()
+        ApplyFPSCap(UserState.FpsCap)
+        ApplyMenuTransparency(UserState.MenuTransparency)
+        if UserState.PresetMode and UserState.PresetMode ~= 1 then
+            ApplyPreset(UserState.PresetMode)
+        end
+        if UserState.SoftMist then
+            ToggleSoftMist(true)
+        end
+        if UserState.WaterGroundEnabled then
+            ToggleWaterGround(true, UserState.WaterGroundStyle, UserState.WaterGroundReflect)
+        end
+        if UserState.RealWater then
+            ToggleRealWater(true)
+        end
+        if UserState.Saturation ~= 0 or UserState.Contrast ~= 0 then
+            ColorCorrection.Enabled = true
+            ColorCorrection.Saturation = UserState.Saturation
+            ColorCorrection.Contrast = UserState.Contrast
+        end
+        if UserState.Brightness ~= DefaultLighting.Brightness then
+            Lighting.Brightness = UserState.Brightness
+        end
+        if UserState.ClockTime ~= DefaultLighting.ClockTime then
+            Lighting.ClockTime = UserState.ClockTime
+        end
+        if UserState.DOF then
+            DepthOfField.Enabled = true
+            DepthOfField.FarIntensity = 0.25
+            DepthOfField.FocusDistance = 40
+            DepthOfField.InFocusRadius = 30
+            DepthOfField.NearIntensity = 0
+        end
+        FpsLabel.Visible = (not UserState.HideWhenRecording) and UserState.ShowFps
+        ApplyRecordingHideState(UserState.HideWhenRecording)
+    end)
 end
 
 -- ==========================================
